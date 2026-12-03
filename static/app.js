@@ -1,33 +1,508 @@
-const $=x=>document.getElementById(x),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const baseMeta=document.querySelector('meta[name="stackbridge-base"]'),BASE=(baseMeta?.content||'').replace(/\/$/,'');function appUrl(path){const value=String(path||'');return BASE+(value.startsWith('/')?value:'/'+value)}let docs=[],cur=0,progressTimer,droppedFiles=null,aiConfigured=false,bulkAiRunning=false;
-function notify(message,type='error'){const toast=document.createElement('div');toast.className=`notification ${type}`;toast.setAttribute('role',type==='error'?'alert':'status');const icon=document.createElement('span');icon.className='notification-icon';icon.textContent=type==='error'?'!':'✓';const text=document.createElement('div');text.textContent=message;const close=document.createElement('button');close.type='button';close.setAttribute('aria-label','Fermer');close.textContent='×';close.onclick=()=>toast.remove();toast.append(icon,text,close);$('notifications').appendChild(toast);requestAnimationFrame(()=>toast.classList.add('show'));setTimeout(()=>{toast.classList.remove('show');setTimeout(()=>toast.remove(),250)},6000)}
-function cfg(){const personal=$('personal-auth')?.checked;return {book_id:$('book').value,...(personal?{use_personal_token:true,token_id:$('user-token-id').value.trim(),token_secret:$('user-token-secret').value.trim()}:{})}}
-function validateCredentials(){if(!$('personal-auth')?.checked)return true;if(!$('user-token-id').value.trim()||!$('user-token-secret').value.trim()){notify('Renseignez votre Token ID et votre Token Secret BookStack.');return false}return true}
-function setProgress(value,label,detail='Veuillez patienter'){$('progress').hidden=false;$('progress-label').textContent=label;$('progress-detail').textContent=detail;$('progress-bar').style.width=value+'%';$('progress-value').textContent=Math.round(value)+' %'}
-function progress(label,detail){clearInterval(progressTimer);let value=6;setProgress(value,label,detail);progressTimer=setInterval(()=>{value=Math.min(92,value+Math.max(1,(94-value)*.07));setProgress(value,label,detail)},300)}
-function done(){clearInterval(progressTimer);setProgress(100,'Terminé','Opération réussie');setTimeout(()=>$('progress').hidden=true,300)}
-function fail(){clearInterval(progressTimer);$('progress').hidden=true}
-async function api(url,options,label,detail){progress(label,detail);try{const response=await fetch(appUrl(url),options),data=await response.json();if(!response.ok||data.success===false)throw new Error(data.message||'Erreur serveur');done();return data}catch(error){fail();throw error}}
-fetch(appUrl('/api/settings')).then(r=>r.json()).then(d=>{const bs=d.configured.bookstack,ai=d.configured.ai;aiConfigured=ai;$('bookstack-state').textContent=bs?'Configuré':'Configuration requise';$('bookstack-state').classList.toggle('ready',bs);$('ai-state').textContent=ai?'Disponible':'Non configurée';$('ai-state').classList.toggle('ready',ai);$('aion').disabled=!ai;$('connect').disabled=!bs;updateBulkControls()});
-$('personal-auth').onchange=()=>{const enabled=$('personal-auth').checked;$('personal-auth-fields').hidden=!enabled;$('connect').disabled=enabled?false:!$('bookstack-state').classList.contains('ready');$('book').innerHTML='<option value="">Chargez les livres avec cette connexion…</option>';$('status').textContent=enabled?'Token personnel à vérifier':'Hors connexion';$('status').classList.remove('ready');if(!enabled){$('user-token-id').value='';$('user-token-secret').value=''} };
-$('connect').onclick=async()=>{if(!validateCredentials())return;try{const d=await api('/api/books',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg())},'Connexion à BookStack',$('personal-auth').checked?'Vérification de votre token personnel':'Chargement des livres disponibles');$('book').innerHTML='<option value="">Sélectionner un livre…</option>'+d.books.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('status').textContent=$('personal-auth').checked?'● Connecté avec mon token':'● Connecté';$('status').classList.add('ready');notify($('personal-auth').checked?'Token personnel BookStack validé':'Connexion à BookStack réussie','success')}catch(e){notify(e.message)}};
-function selectedFiles(){return droppedFiles?[...droppedFiles]:[...$('files').files]}
-function formData(){const f=new FormData();Object.entries(cfg()).forEach(x=>f.append(...x));f.append('structure',$('structure').checked?'true':'false');f.append('structure_mode',$('mode').value);selectedFiles().forEach(x=>f.append('files',x,x.webkitRelativePath||x.name));return f}
-function updateFileSummary(source){const files=selectedFiles(),hasZip=files.some(file=>file.name.toLowerCase().endsWith('.zip')),count=files.length;$('structure').disabled=!hasZip;$('structure').checked=hasZip;$('drop-zone').classList.toggle('has-files',count>0);$('file-summary').classList.toggle('ready',count>0);$('file-status-icon').textContent=count?'✓':'○';$('file-status-title').textContent=count?`${count} document${count>1?'s':''} prêt${count>1?'s':''} à être analysé${count>1?'s':''}`:'Aucun document sélectionné';if(count){const names=files.slice(0,3).map(x=>x.name).join(' • '),more=count>3?` • +${count-3} autre${count-3>1?'s':''}`:'';$('file-status-detail').textContent=`Ajouté${count>1?'s':''} via ${source} : ${names}${more}`;$('upload-icon').textContent='✓';$('upload-title').textContent=`${count} fichier${count>1?'s':''} chargé${count>1?'s':''}`;$('upload-subtitle').textContent='Vous pouvez cliquer ou déposer de nouveaux fichiers pour remplacer cette sélection.'}else{$('file-status-detail').textContent='Ajoutez des fichiers avant de lancer l’analyse.';$('upload-icon').textContent='＋';$('upload-title').textContent='Glissez-déposez vos fichiers ici';$('upload-subtitle').textContent='ou cliquez pour choisir des DOCX, PDF, Markdown, HTML, TXT ou ZIP.'}}
-$('files').onchange=()=>{droppedFiles=null;updateFileSummary('la sélection de fichiers')};
-const dropZone=$('drop-zone'),allowed=/\.(docx|pdf|md|markdown|html|htm|txt|zip)$/i;
-['dragenter','dragover'].forEach(event=>dropZone.addEventListener(event,e=>{e.preventDefault();e.stopPropagation();dropZone.classList.add('drag-over');if(e.dataTransfer)e.dataTransfer.dropEffect='copy'}));
-['dragleave','drop'].forEach(event=>dropZone.addEventListener(event,e=>{e.preventDefault();e.stopPropagation();dropZone.classList.remove('drag-over')}));
-dropZone.addEventListener('drop',e=>{const files=[...(e.dataTransfer?.files||[])],valid=files.filter(file=>allowed.test(file.name));if(!valid.length)return notify('Aucun fichier compatible détecté. Formats : DOCX, PDF, Markdown, HTML, TXT ou ZIP.');if(valid.length!==files.length)notify(`${files.length-valid.length} fichier(s) non compatible(s) ignoré(s).`);droppedFiles=valid;$('files').value='';updateFileSummary('le glisser-déposer');notify(`${valid.length} fichier(s) ajouté(s)`,'success')});
-dropZone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('files').click()}});
-$('analyze').onclick=()=>{const files=selectedFiles();if(!files.length)return notify('Sélectionnez ou glissez-déposez des fichiers');const xhr=new XMLHttpRequest();xhr.open('POST',appUrl('/api/analyze'));setProgress(2,'Envoi des documents','Préparation du transfert');xhr.upload.onprogress=e=>{if(e.lengthComputable)setProgress(Math.min(45,e.loaded/e.total*45),'Envoi des documents',`${Math.round(e.loaded/1024/1024)} Mo sur ${Math.round(e.total/1024/1024)} Mo`)};xhr.upload.onload=()=>{let value=48;progressTimer=setInterval(()=>{value=Math.min(94,value+1);setProgress(value,'Conversion et OCR',`Analyse de ${files.length} fichier(s)`)},350)};xhr.onerror=()=>{fail();notify('Échec du transfert')};xhr.onload=()=>{clearInterval(progressTimer);try{const d=JSON.parse(xhr.responseText);if(xhr.status>=400||!d.success)throw new Error(d.message||'Erreur d’analyse');docs=d.items.map(x=>({...x,selected:true,version:'original',ai:false}));$('version-all').value='original';render();done();notify(`${docs.length} document(s) analysé(s)`,'success')}catch(e){fail();notify(e.message)}};xhr.send(formData())};
-function updateBulkControls(){if(!$('ai-all'))return;$('ai-all').disabled=!aiConfigured||!docs.length||bulkAiRunning;$('version-all').disabled=!docs.length;const aiOption=$('version-all').querySelector('option[value="ai"]');if(aiOption)aiOption.disabled=!docs.length||!docs.every(x=>x.ai)}
-function render(){$('doc-count').textContent=`${docs.length} document${docs.length>1?'s':''}`;$('items').innerHTML=docs.length?docs.map((x,i)=>`<div class="item"><input type="checkbox" ${x.selected?'checked':''} onchange="docs[${i}].selected=this.checked"><div class="file-icon">${x.file.split('.').pop().toUpperCase()}</div><div class="grow"><strong>${esc(x.title)}</strong><small>${esc(x.file)}${x.chapter?' • Chapitre : '+esc(x.chapter):''}${x.meta.pages?' • '+x.meta.pages+' pages':''} • ${x.meta.images||0} image(s)${x.meta.ocr?' • OCR '+x.meta.ocr_pages:''}</small></div><select onchange="docs[${i}].version=this.value"><option value="original" ${x.version==='original'?'selected':''}>Original</option><option value="ai" ${x.ai?'':'disabled'} ${x.version==='ai'?'selected':''}>Version IA</option></select><button class="secondary" onclick="pv(${i})">Aperçu</button>${$('aion').checked?`<button onclick="doai(${i})">✨ Améliorer</button>`:''}</div>`).join(''):'<div class="empty"><strong>Aucun document analysé</strong></div>';updateBulkControls()}
-window.pv=async i=>{cur=i;try{const d=await api(`/api/preview/${docs[i].id}?version=${docs[i].version}`,{},'Chargement de l’aperçu',docs[i].title);$('modal').style.display='block';$('mtitle').textContent=docs[i].title;$('preview').innerHTML=d.html||d.message}catch(e){notify(e.message)}};
-async function load(v){try{const d=await api(`/api/preview/${docs[cur].id}?version=${v}`,{},'Actualisation de l’aperçu',docs[cur].title);$('preview').innerHTML=d.html||d.message}catch(e){notify(e.message)}}
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>load(b.dataset.v));$('close').onclick=()=>$('modal').style.display='none';
-async function improveOne(i,showPreview=true){const response=await fetch(appUrl('/api/ai/'+docs[i].id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({level:$('level').value})}),d=await response.json();if(!response.ok||d.success===false)throw new Error(d.message||'Erreur IA');docs[i].ai=true;docs[i].version='ai';render();if(showPreview)await pv(i);return d}
-window.doai=async i=>{progress('Amélioration par l’IA',docs[i].title);try{await improveOne(i,true);done();notify('Version IA générée','success')}catch(e){fail();notify(e.message)}};
-$('ai-all').onclick=async()=>{if(!docs.length)return notify('Analysez d’abord des documents');if(!aiConfigured)return notify('L’IA n’est pas configurée');bulkAiRunning=true;updateBulkControls();const targets=docs.map((x,i)=>({x,i})).filter(({x})=>!x.ai),total=targets.length;if(!total){bulkAiRunning=false;updateBulkControls();return notify('Tous les documents possèdent déjà une version IA','success')}let success=0,errors=[];try{for(let pos=0;pos<targets.length;pos++){const {x,i}=targets[pos];setProgress(Math.max(2,pos/total*100),`Amélioration IA ${pos+1}/${total}`,x.title);try{await improveOne(i,false);success++}catch(e){errors.push(`${x.title}: ${e.message}`)}setProgress((pos+1)/total*100,`Amélioration IA ${pos+1}/${total}`,x.title)}$('version-all').value=errors.length?'original':'ai';if(!errors.length)docs.forEach(x=>{x.version='ai'});render();done();if(errors.length)notify(`${success}/${total} fichier(s) amélioré(s). ${errors.length} erreur(s).`);else notify(`${success} fichier(s) amélioré(s) un par un avec succès`,'success')}finally{bulkAiRunning=false;updateBulkControls()}};
-$('version-all').onchange=()=>{const version=$('version-all').value;if(version==='ai'&&!docs.every(x=>x.ai)){notify('La version IA doit être générée pour tous les fichiers avant de la sélectionner.');$('version-all').value='original';return}docs.forEach(x=>{x.version=version});render();notify(version==='ai'?'Version IA sélectionnée pour tous les fichiers':'Version originale sélectionnée pour tous les fichiers','success')};
-$('aion').onchange=render;
-$('import').onclick=async()=>{if(!$('book').value)return notify('Choisissez un livre avant de lancer l’import');if(!validateCredentials())return;const selected=docs.filter(x=>x.selected);if(!selected.length)return notify('Sélectionnez au moins un document');try{const d=await api('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...cfg(),items:docs.map(x=>({id:x.id,selected:x.selected,version:x.version}))})},'Import dans BookStack',`${selected.length} page(s) à créer`);$('result').textContent=`✓ ${d.results.length} page(s) importée(s)`;$('result').className='success';notify(`${d.results.length} page(s) importée(s) avec succès`,'success')}catch(e){$('result').textContent='Erreur : '+e.message;$('result').className='error-text';notify(e.message)}};
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[char]));
+const baseMeta = document.querySelector('meta[name="stackbridge-base"]');
+const BASE = (baseMeta?.content || '').replace(/\/$/, '');
+const appUrl = path => BASE + (String(path || '').startsWith('/') ? String(path || '') : '/' + String(path || ''));
+
+let docs = [];
+let cur = 0;
+let progressTimer;
+let droppedFiles = null;
+let aiConfigured = false;
+let bulkAiRunning = false;
+let activePreviewVersion = 'original';
+
+function notify(message, type = 'error') {
+  const toast = document.createElement('div');
+  toast.className = `notification ${type}`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  const icon = document.createElement('span');
+  icon.className = 'notification-icon';
+  icon.textContent = type === 'error' ? '!' : '✓';
+  const text = document.createElement('div');
+  text.textContent = message;
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Fermer');
+  close.textContent = '×';
+  close.onclick = () => toast.remove();
+  toast.append(icon, text, close);
+  $('notifications').appendChild(toast);
+  requestAnimationFrame(() => toast.classList.add('show'));
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 250);
+  }, 6000);
+}
+
+function cfg() {
+  const personal = $('personal-auth')?.checked;
+  return {
+    book_id: $('book').value,
+    ...(personal ? {
+      use_personal_token: true,
+      token_id: $('user-token-id').value.trim(),
+      token_secret: $('user-token-secret').value.trim()
+    } : {})
+  };
+}
+
+function validateCredentials() {
+  if (!$('personal-auth')?.checked) return true;
+  if (!$('user-token-id').value.trim() || !$('user-token-secret').value.trim()) {
+    notify('Renseignez votre Token ID et votre Token Secret BookStack.');
+    return false;
+  }
+  return true;
+}
+
+function setProgress(value, label, detail = 'Veuillez patienter') {
+  $('progress').hidden = false;
+  $('progress-label').textContent = label;
+  $('progress-detail').textContent = detail;
+  $('progress-bar').style.width = value + '%';
+  $('progress-value').textContent = Math.round(value) + ' %';
+}
+
+function progress(label, detail) {
+  clearInterval(progressTimer);
+  let value = 6;
+  setProgress(value, label, detail);
+  progressTimer = setInterval(() => {
+    value = Math.min(92, value + Math.max(1, (94 - value) * .07));
+    setProgress(value, label, detail);
+  }, 300);
+}
+
+function done() {
+  clearInterval(progressTimer);
+  setProgress(100, 'Terminé', 'Opération réussie');
+  setTimeout(() => $('progress').hidden = true, 300);
+}
+
+function fail() {
+  clearInterval(progressTimer);
+  $('progress').hidden = true;
+}
+
+async function api(url, options = {}, label = 'Traitement en cours', detail = 'Veuillez patienter') {
+  progress(label, detail);
+  try {
+    const response = await fetch(appUrl(url), options);
+    const data = await response.json();
+    if (!response.ok || data.success === false) throw new Error(data.message || 'Erreur serveur');
+    done();
+    return data;
+  } catch (error) {
+    fail();
+    throw error;
+  }
+}
+
+const stepLinks = [...document.querySelectorAll('.step[data-target]')];
+const workflowSections = stepLinks.map(link => $(link.dataset.target)).filter(Boolean);
+
+function setActiveStep(id) {
+  stepLinks.forEach(link => link.classList.toggle('active', link.dataset.target === id));
+}
+
+stepLinks.forEach(link => link.addEventListener('click', event => {
+  const section = $(link.dataset.target);
+  if (!section) return;
+  event.preventDefault();
+  section.scrollIntoView({behavior: 'smooth', block: 'start'});
+  history.replaceState(null, '', '#' + link.dataset.target);
+  setActiveStep(link.dataset.target);
+}));
+
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+    if (visible) setActiveStep(visible.target.id);
+  }, {rootMargin: '-20% 0px -55% 0px', threshold: [0.05, .25, .6]});
+  workflowSections.forEach(section => observer.observe(section));
+}
+
+fetch(appUrl('/api/settings'))
+  .then(response => response.json())
+  .then(data => {
+    const bookstack = data.configured.bookstack;
+    aiConfigured = data.configured.ai;
+    $('bookstack-state').textContent = bookstack ? 'Configuré' : 'Configuration requise';
+    $('bookstack-state').classList.toggle('ready', bookstack);
+    $('ai-state').textContent = aiConfigured ? 'IA disponible' : 'IA non configurée';
+    $('ai-state').classList.toggle('ready', aiConfigured);
+    $('aion').disabled = !aiConfigured;
+    $('aion').checked = aiConfigured;
+    $('connect').disabled = !bookstack;
+    updateBulkControls();
+  })
+  .catch(error => notify('Impossible de charger la configuration : ' + error.message));
+
+$('personal-auth').onchange = () => {
+  const enabled = $('personal-auth').checked;
+  $('personal-auth-fields').hidden = !enabled;
+  $('connect').disabled = enabled ? false : !$('bookstack-state').classList.contains('ready');
+  $('book').innerHTML = '<option value="">Chargez les livres avec cette connexion…</option>';
+  $('status').textContent = enabled ? 'Token personnel à vérifier' : 'Hors connexion';
+  $('status').classList.remove('ready');
+  if (!enabled) {
+    $('user-token-id').value = '';
+    $('user-token-secret').value = '';
+  }
+};
+
+$('connect').onclick = async () => {
+  if (!validateCredentials()) return;
+  try {
+    const data = await api('/api/books', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(cfg())
+    }, 'Connexion à BookStack', $('personal-auth').checked ? 'Vérification de votre token personnel' : 'Chargement des livres disponibles');
+    $('book').innerHTML = '<option value="">Sélectionner un livre…</option>' +
+      data.books.map(book => `<option value="${book.id}">${esc(book.name)}</option>`).join('');
+    $('status').textContent = $('personal-auth').checked ? '● Connecté avec mon token' : '● Connecté';
+    $('status').classList.add('ready');
+    notify($('personal-auth').checked ? 'Token personnel BookStack validé' : 'Connexion à BookStack réussie', 'success');
+  } catch (error) {
+    notify(error.message);
+  }
+};
+
+function selectedFiles() {
+  return droppedFiles ? [...droppedFiles] : [...$('files').files];
+}
+
+function formData() {
+  const form = new FormData();
+  Object.entries(cfg()).forEach(entry => form.append(...entry));
+  form.append('structure', $('structure').checked ? 'true' : 'false');
+  form.append('structure_mode', $('mode').value);
+  selectedFiles().forEach(file => form.append('files', file, file.webkitRelativePath || file.name));
+  return form;
+}
+
+function updateFileSummary(source) {
+  const files = selectedFiles();
+  const hasZip = files.some(file => file.name.toLowerCase().endsWith('.zip'));
+  const count = files.length;
+  $('structure').disabled = !hasZip;
+  $('structure').checked = hasZip;
+  $('drop-zone').classList.toggle('has-files', count > 0);
+  $('file-summary').classList.toggle('ready', count > 0);
+  $('file-status-icon').textContent = count ? '✓' : '○';
+  $('file-status-title').textContent = count ? `${count} document${count > 1 ? 's' : ''} prêt${count > 1 ? 's' : ''} à être analysé${count > 1 ? 's' : ''}` : 'Aucun document sélectionné';
+  if (count) {
+    const names = files.slice(0, 3).map(file => file.name).join(' • ');
+    const more = count > 3 ? ` • +${count - 3} autre${count - 3 > 1 ? 's' : ''}` : '';
+    $('file-status-detail').textContent = `Ajouté${count > 1 ? 's' : ''} via ${source} : ${names}${more}`;
+    $('upload-icon').textContent = '✓';
+    $('upload-title').textContent = `${count} fichier${count > 1 ? 's' : ''} chargé${count > 1 ? 's' : ''}`;
+    $('upload-subtitle').textContent = 'Vous pouvez cliquer ou déposer de nouveaux fichiers pour remplacer cette sélection.';
+  } else {
+    $('file-status-detail').textContent = 'Ajoutez des fichiers avant de lancer l’analyse.';
+    $('upload-icon').textContent = '＋';
+    $('upload-title').textContent = 'Glissez-déposez vos fichiers ici';
+    $('upload-subtitle').textContent = 'ou cliquez pour choisir des DOCX, PDF, Markdown, HTML, TXT ou ZIP.';
+  }
+}
+
+$('files').onchange = () => {
+  droppedFiles = null;
+  updateFileSummary('la sélection de fichiers');
+};
+
+const dropZone = $('drop-zone');
+const allowed = /\.(docx|pdf|md|markdown|html|htm|txt|zip)$/i;
+['dragenter', 'dragover'].forEach(event => dropZone.addEventListener(event, e => {
+  e.preventDefault();
+  e.stopPropagation();
+  dropZone.classList.add('drag-over');
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+}));
+['dragleave', 'drop'].forEach(event => dropZone.addEventListener(event, e => {
+  e.preventDefault();
+  e.stopPropagation();
+  dropZone.classList.remove('drag-over');
+}));
+dropZone.addEventListener('drop', event => {
+  const files = [...(event.dataTransfer?.files || [])];
+  const valid = files.filter(file => allowed.test(file.name));
+  if (!valid.length) return notify('Aucun fichier compatible détecté.');
+  if (valid.length !== files.length) notify(`${files.length - valid.length} fichier(s) non compatible(s) ignoré(s).`);
+  droppedFiles = valid;
+  $('files').value = '';
+  updateFileSummary('le glisser-déposer');
+  notify(`${valid.length} fichier(s) ajouté(s)`, 'success');
+});
+dropZone.addEventListener('keydown', event => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    $('files').click();
+  }
+});
+
+$('analyze').onclick = () => {
+  const files = selectedFiles();
+  if (!files.length) return notify('Sélectionnez ou glissez-déposez des fichiers');
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', appUrl('/api/analyze'));
+  setProgress(2, 'Envoi des documents', 'Préparation du transfert');
+  xhr.upload.onprogress = event => {
+    if (event.lengthComputable) setProgress(Math.min(45, event.loaded / event.total * 45), 'Envoi des documents', `${Math.round(event.loaded / 1024 / 1024)} Mo sur ${Math.round(event.total / 1024 / 1024)} Mo`);
+  };
+  xhr.upload.onload = () => {
+    let value = 48;
+    progressTimer = setInterval(() => {
+      value = Math.min(94, value + 1);
+      setProgress(value, 'Conversion et OCR', `Analyse de ${files.length} fichier(s)`);
+    }, 350);
+  };
+  xhr.onerror = () => {
+    fail();
+    notify('Échec du transfert');
+  };
+  xhr.onload = () => {
+    clearInterval(progressTimer);
+    try {
+      const data = JSON.parse(xhr.responseText);
+      if (xhr.status >= 400 || !data.success) throw new Error(data.message || 'Erreur d’analyse');
+      docs = data.items.map(item => ({...item, selected: true, version: 'original', ai: false, revisions: []}));
+      $('version-all').value = 'original';
+      render();
+      done();
+      notify(`${docs.length} document(s) analysé(s)`, 'success');
+      $('review').scrollIntoView({behavior: 'smooth', block: 'start'});
+      setActiveStep('review');
+    } catch (error) {
+      fail();
+      notify(error.message);
+    }
+  };
+  xhr.send(formData());
+};
+
+function updateBulkControls() {
+  if (!$('ai-all')) return;
+  $('ai-all').disabled = !aiConfigured || !docs.length || bulkAiRunning || !$('aion').checked;
+  $('version-all').disabled = !docs.length;
+  const aiOption = $('version-all').querySelector('option[value="ai"]');
+  if (aiOption) aiOption.disabled = !docs.length || !docs.every(item => item.ai);
+}
+
+function render() {
+  $('doc-count').textContent = `${docs.length} document${docs.length > 1 ? 's' : ''}`;
+  $('items').innerHTML = docs.length ? docs.map((item, index) => `
+    <div class="item">
+      <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="docs[${index}].selected=this.checked">
+      <div class="file-icon">${esc(item.file.split('.').pop().toUpperCase())}</div>
+      <div class="grow"><strong>${esc(item.title)}</strong><small>${esc(item.file)}${item.chapter ? ' • Chapitre : ' + esc(item.chapter) : ''}${item.meta.pages ? ' • ' + item.meta.pages + ' pages' : ''} • ${item.meta.images || 0} image(s)${item.meta.ocr ? ' • OCR ' + item.meta.ocr_pages : ''}</small></div>
+      <select aria-label="Version à importer" onchange="docs[${index}].version=this.value">
+        <option value="original" ${item.version === 'original' ? 'selected' : ''}>Original</option>
+        <option value="ai" ${item.ai ? '' : 'disabled'} ${item.version === 'ai' ? 'selected' : ''}>Version IA</option>
+      </select>
+      <button class="secondary" onclick="pv(${index})">Aperçu et révision</button>
+      ${$('aion').checked ? `<button onclick="doai(${index})">✨ Améliorer</button>` : ''}
+    </div>`).join('') : '<div class="empty"><strong>Aucun document analysé</strong></div>';
+  updateBulkControls();
+}
+
+function renderRevisionChat(revisions = []) {
+  const chat = $('revision-chat');
+  chat.innerHTML = '';
+  if (!revisions.length) {
+    const empty = document.createElement('div');
+    empty.className = 'chat-empty';
+    empty.textContent = 'Aucun commentaire envoyé.';
+    chat.appendChild(empty);
+    return;
+  }
+  revisions.forEach(revision => {
+    const bubble = document.createElement('div');
+    bubble.className = 'chat-message ' + (revision.role === 'user' ? 'user' : 'assistant');
+    const label = document.createElement('strong');
+    label.textContent = revision.role === 'user' ? 'Votre demande' : 'StackBridge';
+    const message = document.createElement('p');
+    message.textContent = revision.message;
+    bubble.append(label, message);
+    chat.appendChild(bubble);
+  });
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function updateModalActions() {
+  const item = docs[cur];
+  if (!item) return;
+  const hasAi = Boolean(item.ai);
+  $('download-version').hidden = !hasAi;
+  $('download-version').href = hasAi ? appUrl(`/api/download/${item.id}?version=ai`) : '#';
+  $('revise-ai').disabled = !hasAi || !aiConfigured;
+  document.querySelectorAll('.tabs button').forEach(button => button.classList.toggle('active', button.dataset.v === activePreviewVersion));
+}
+
+async function loadPreview(version) {
+  const item = docs[cur];
+  if (!item) return;
+  if (version === 'ai' && !item.ai) {
+    notify('Générez d’abord la version IA de ce document.');
+    version = 'original';
+  }
+  activePreviewVersion = version;
+  try {
+    const data = await api(`/api/preview/${item.id}?version=${version}`, {}, 'Chargement de l’aperçu', item.title);
+    $('preview').innerHTML = data.html || data.message;
+    item.revisions = data.revisions || item.revisions || [];
+    renderRevisionChat(item.revisions);
+    updateModalActions();
+  } catch (error) {
+    notify(error.message);
+  }
+}
+
+window.pv = async index => {
+  cur = index;
+  activePreviewVersion = docs[index].version;
+  $('modal').style.display = 'block';
+  $('mtitle').textContent = docs[index].title;
+  $('revision-comments').value = '';
+  await loadPreview(activePreviewVersion);
+};
+
+document.querySelectorAll('.tabs button').forEach(button => button.onclick = () => loadPreview(button.dataset.v));
+$('close').onclick = () => $('modal').style.display = 'none';
+$('modal').addEventListener('click', event => {
+  if (event.target === $('modal')) $('modal').style.display = 'none';
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') $('modal').style.display = 'none';
+});
+
+async function improveOne(index, showPreview = true) {
+  const response = await fetch(appUrl('/api/ai/' + docs[index].id), {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({level: $('level').value})
+  });
+  const data = await response.json();
+  if (!response.ok || data.success === false) throw new Error(data.message || 'Erreur IA');
+  docs[index].ai = true;
+  docs[index].version = 'ai';
+  docs[index].revisions = data.revisions || [];
+  render();
+  if (showPreview) await window.pv(index);
+  return data;
+}
+
+window.doai = async index => {
+  progress('Amélioration par l’IA', docs[index].title);
+  try {
+    await improveOne(index, true);
+    done();
+    notify('Version IA générée', 'success');
+  } catch (error) {
+    fail();
+    notify(error.message);
+  }
+};
+
+$('revise-ai').onclick = async () => {
+  const item = docs[cur];
+  const comments = $('revision-comments').value.trim();
+  if (!item?.ai) return notify('Générez d’abord une version IA.');
+  if (!comments) return notify('Ajoutez vos commentaires avant de renvoyer le document.');
+  try {
+    const data = await api(`/api/ai/${item.id}/revise`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({comments, level: $('level').value})
+    }, 'Révision du document par l’IA', item.title);
+    item.ai = true;
+    item.version = 'ai';
+    item.revisions = data.revisions || [];
+    $('revision-comments').value = '';
+    render();
+    await loadPreview('ai');
+    notify('Nouvelle version IA générée à partir de vos commentaires', 'success');
+  } catch (error) {
+    notify(error.message);
+  }
+};
+
+$('ai-all').onclick = async () => {
+  if (!docs.length) return notify('Analysez d’abord des documents');
+  if (!aiConfigured) return notify('L’IA n’est pas configurée');
+  bulkAiRunning = true;
+  updateBulkControls();
+  const targets = docs.map((item, index) => ({item, index})).filter(({item}) => !item.ai);
+  const total = targets.length;
+  if (!total) {
+    bulkAiRunning = false;
+    updateBulkControls();
+    return notify('Tous les documents possèdent déjà une version IA', 'success');
+  }
+  let success = 0;
+  const errors = [];
+  try {
+    for (let position = 0; position < targets.length; position++) {
+      const {item, index} = targets[position];
+      setProgress(Math.max(2, position / total * 100), `Amélioration IA ${position + 1}/${total}`, item.title);
+      try {
+        await improveOne(index, false);
+        success++;
+      } catch (error) {
+        errors.push(`${item.title}: ${error.message}`);
+      }
+      setProgress((position + 1) / total * 100, `Amélioration IA ${position + 1}/${total}`, item.title);
+    }
+    $('version-all').value = errors.length ? 'original' : 'ai';
+    if (!errors.length) docs.forEach(item => item.version = 'ai');
+    render();
+    done();
+    if (errors.length) notify(`${success}/${total} fichier(s) amélioré(s). ${errors.length} erreur(s).`);
+    else notify(`${success} fichier(s) amélioré(s) avec succès`, 'success');
+  } finally {
+    bulkAiRunning = false;
+    updateBulkControls();
+  }
+};
+
+$('version-all').onchange = () => {
+  const version = $('version-all').value;
+  if (version === 'ai' && !docs.every(item => item.ai)) {
+    notify('La version IA doit être générée pour tous les fichiers avant de la sélectionner.');
+    $('version-all').value = 'original';
+    return;
+  }
+  docs.forEach(item => item.version = version);
+  render();
+  notify(version === 'ai' ? 'Version IA sélectionnée pour tous les fichiers' : 'Version originale sélectionnée pour tous les fichiers', 'success');
+};
+
+$('aion').onchange = () => {
+  render();
+  updateBulkControls();
+};
+
+$('import').onclick = async () => {
+  if (!$('book').value) return notify('Choisissez un livre avant de lancer l’import');
+  if (!validateCredentials()) return;
+  const selected = docs.filter(item => item.selected);
+  if (!selected.length) return notify('Sélectionnez au moins un document');
+  try {
+    const data = await api('/api/import', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({...cfg(), items: docs.map(item => ({id: item.id, selected: item.selected, version: item.version}))})
+    }, 'Import dans BookStack', `${selected.length} page(s) à créer`);
+    $('result').textContent = `✓ ${data.results.length} page(s) importée(s)`;
+    $('result').className = 'success';
+    notify(`${data.results.length} page(s) importée(s) avec succès`, 'success');
+  } catch (error) {
+    $('result').textContent = 'Erreur : ' + error.message;
+    $('result').className = 'error-text';
+    notify(error.message);
+  }
+};

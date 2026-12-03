@@ -2,6 +2,30 @@
 
 Toutes les modifications importantes de StackBridge sont documentées ici. Le projet suit [Semantic Versioning](https://semver.org/lang/fr/) et le format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [1.2.0] - 2026-12-03
+
+### Ajouté
+
+- Navigation directe par les étapes numérotées du ruban latéral, avec suivi automatique de la section visible.
+- Espace unique de prévisualisation et d'amélioration IA, désormais placé avant la publication.
+- Téléchargement de la dernière version IA sous forme de document HTML autonome.
+- Fil de commentaires pour demander à l'IA une nouvelle révision à partir de la dernière version améliorée.
+- Réglage administratif du nombre de blocs IA traités en parallèle.
+- Tests automatisés du parcours d'import, des révisions IA, du cache, du fallback OIDC et des réponses BookStack.
+
+### Corrigé
+
+- L'import final respecte maintenant la version IA sélectionnée au lieu de publier systématiquement l'original.
+- La création d'une page dans un nouveau chapitre utilise correctement l'identifiant numérique retourné par BookStack.
+- La destination demandée avant l'authentification OIDC est conservée après un échec puis une reconnexion.
+
+### Sécurité
+
+- Les routes IA n'acceptent plus d'URL, de modèle ou de clé API fournis par le navigateur ; seule la configuration administrateur est utilisée.
+- Les documents temporaires sont isolés par session, expirent réellement et le cache possède une limite configurable.
+- Le fallback local OIDC est désactivé par défaut et n'est disponible que pendant une fenêtre courte après un échec OIDC constaté.
+- Le cache de la session est supprimé à la déconnexion.
+
 ## [1.1.0] - 2026-09-15
 
 ### Ajouté

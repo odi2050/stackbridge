@@ -5,19 +5,20 @@
 ## Fonctionnalités
 
 - import DOCX / Microsoft Word vers BookStack ;
-- moteur PDF V2 avec extraction native PyMuPDF et OCR Tesseract pour les scans ;
+- moteur PDF V3 avec extraction native PyMuPDF et OCR Tesseract pour les scans ;
 - conservation de la page originale en cas d'échec OCR ;
 - Markdown, HTML et TXT ;
 - import multiple et glisser-déposer avec confirmation visuelle des fichiers chargés ;
 - ZIP avec conversion de l'arborescence en chapitres BookStack ;
-- prévisualisation avant publication ;
-- amélioration IA facultative, individuelle ou pour tous les documents ;
+- navigation directe entre les étapes de connexion, documents, révision et publication ;
+- prévisualisation avant publication avec téléchargement de la version IA ;
+- amélioration IA facultative, individuelle ou pour tous les documents, puis révision guidée par commentaires ;
 - découpage IA tenant compte des titres, listes, tableaux et blocs de code ;
 - API OpenAI-compatible, configuration personnalisée et preset Ollama ;
 - token BookStack administrateur par défaut ;
 - token API BookStack personnel facultatif pour la traçabilité des imports ;
 - authentification OIDC/Keycloak facultative avec Authorization Code + PKCE S256 ;
-- fallback local facultatif si le fournisseur OIDC est indisponible ;
+- fallback local facultatif, limité dans le temps après un échec OIDC réel ;
 - support d'un reverse proxy avec sous-chemin, par exemple `/import-document` ;
 - support des certificats signés par une PKI interne via le trust store du conteneur ;
 - chiffrement Fernet des secrets administrateur ;
@@ -129,7 +130,7 @@ docker compose images
 ### Figer volontairement une version
 
 ```env
-APP_VERSION=1.1.0
+APP_VERSION=1.2.0
 ```
 
 Puis :
@@ -202,7 +203,7 @@ StackBridge utilise Authorization Code + PKCE S256. Les claims `sub`, nom/userna
 
 ### Fallback local
 
-Le fallback est prévu pour éviter un verrouillage lorsque Keycloak est indisponible. Lorsqu'il est autorisé, la page de connexion propose **Continuer en mode local** et l'utilisation de ce mode est journalisée.
+Le fallback est prévu pour éviter un verrouillage lorsque Keycloak est indisponible. Il est désactivé par défaut. Lorsqu'il est autorisé, **Continuer en mode local** n'apparaît qu'après un échec OIDC constaté par StackBridge et reste disponible pendant 10 minutes par défaut. Son utilisation est journalisée.
 
 ## Reverse proxy avec `/import-document`
 
@@ -224,6 +225,8 @@ Exemple Apache HTTP Server :
 
 ```apache
 ProxyPreserveHost On
+
+RedirectMatch 302 ^/import-document$ /import-document/
 
 ProxyPass        /import-document/ http://127.0.0.1:5050/
 ProxyPassReverse /import-document/ http://127.0.0.1:5050/
@@ -276,7 +279,7 @@ StackBridge accepte DOCX, PDF, Markdown, HTML, TXT et ZIP. Les fichiers peuvent 
 
 Pour une arborescence de dossiers, utilisez un ZIP. Les chemins internes peuvent devenir des chapitres BookStack.
 
-Le moteur PDF V2 décide page par page entre extraction native et OCR. Une page scannée reste représentée par son rendu original même lorsque Tesseract ne produit pas de texte exploitable.
+Le moteur PDF V3 décide page par page entre extraction native et OCR. Une page scannée reste représentée par son rendu original même lorsque Tesseract ne produit pas de texte exploitable.
 
 ## Amélioration IA
 
@@ -284,7 +287,11 @@ L'IA est optionnelle. Configurez le service dans Administration puis activez-la 
 
 Les gros documents sont découpés en blocs en préservant autant que possible titres, tableaux, listes et code. La version originale reste disponible.
 
-Les images Base64 sont masquées par défaut avant l'appel au modèle puis restaurées. `AI_MAX_INPUT_TOKENS` vaut `3000` par défaut dans l'image Docker.
+Dans l'étape **Prévisualisation et amélioration IA**, ouvrez **Aperçu et révision** pour comparer l'original et la version IA. Le bouton de téléchargement produit un fichier HTML autonome. Le panneau de commentaires permet de demander une nouvelle modification ; chaque demande repart de la dernière version IA et la remplace après succès.
+
+Lors de la publication, la version choisie sur chaque ligne est explicitement transmise au serveur. Le choix **Version IA** importe donc bien le contenu amélioré dans BookStack.
+
+Les images Base64 sont masquées par défaut avant l'appel au modèle puis restaurées. `AI_MAX_INPUT_TOKENS` vaut `3000` par défaut dans l'image Docker. L'URL, le modèle et la clé utilisés par les routes IA proviennent exclusivement de la configuration administrateur.
 
 ## Sécurité et données persistantes
 
@@ -308,6 +315,8 @@ SESSION_COOKIE_SECURE=true
 ```
 
 Les logs sont conservés dans `logs/app.log`. Le panneau Administration permet d'activer la journalisation détaillée et de consulter/télécharger les dernières lignes.
+
+Les aperçus sont stockés uniquement en mémoire, isolés par session navigateur et supprimés après `TEMP_TTL_MINUTES` (120 minutes par défaut). `CACHE_MAX_ITEMS` limite le nombre total de documents temporaires. La déconnexion supprime immédiatement les documents associés à la session.
 
 ## Installation Python sans Docker
 
@@ -341,6 +350,7 @@ L'installation utilisateur normale doit privilégier `odi2050/stackbridge:latest
 ## Documentation
 
 - Guide détaillé StackBridge : [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md)
+- Feuille de route de la version 1.2 : [`docs/ROADMAP.md`](docs/ROADMAP.md)
 - Documentation BookStack OIDC : https://www.bookstackapp.com/docs/admin/oidc-auth/
 - Documentation BookStack : https://www.bookstackapp.com/docs/
 

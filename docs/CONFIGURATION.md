@@ -12,9 +12,10 @@ Le flux conseillé est :
 2. charger le livre de destination ;
 3. déposer ou sélectionner les documents ;
 4. analyser les documents ;
-5. contrôler la prévisualisation ;
-6. appliquer éventuellement l'amélioration IA ;
-7. importer les pages sélectionnées.
+5. contrôler la prévisualisation et télécharger si nécessaire la version IA ;
+6. appliquer éventuellement l'amélioration IA puis demander des révisions par commentaires ;
+7. choisir la version originale ou IA de chaque document ;
+8. importer les pages sélectionnées.
 
 ## 2. Connexion BookStack administrateur
 
@@ -59,7 +60,7 @@ Dans **Administration > Authentification OIDC / Keycloak** :
 3. renseigner le **Client Secret** si le client Keycloak est confidentiel ;
 4. conserver généralement les scopes `openid profile email` ;
 5. choisir le nom affiché, par exemple `SSO entreprise` ;
-6. laisser **fallback local** activé pendant la mise en service ;
+6. n'activer le **fallback local** que si un accès de secours est nécessaire ;
 7. laisser **Vérifier les certificats SSL/TLS** activé ;
 8. cliquer sur **Tester la configuration OIDC** ;
 9. activer OIDC puis enregistrer la configuration.
@@ -124,6 +125,8 @@ Exemple :
 ```apache
 ProxyPreserveHost On
 
+RedirectMatch 302 ^/import-document$ /import-document/
+
 ProxyPass        /import-document/ http://127.0.0.1:5050/
 ProxyPassReverse /import-document/ http://127.0.0.1:5050/
 
@@ -184,9 +187,9 @@ Le dossier `certs/` est exclu de Git et du contexte de build Docker afin d'évit
 
 L'option **fallback local** évite de bloquer l'accès à StackBridge si Keycloak/OIDC est indisponible ou mal configuré.
 
-Lorsqu'elle est activée, la page de connexion propose **Continuer en mode local**. StackBridge crée alors une session locale de secours et journalise son utilisation.
+L'option est désactivée par défaut. Lorsqu'elle est activée, la page de connexion propose **Continuer en mode local** uniquement après un échec OIDC constaté par StackBridge. L'accès reste disponible pendant la fenêtre définie par `OIDC_FALLBACK_WINDOW_SECONDS` (600 secondes par défaut), puis expire. StackBridge crée une session locale de secours et journalise son utilisation.
 
-Recommandation : conserver cette option activée au moins pendant la phase de déploiement OIDC. Dans un environnement exigeant une authentification centralisée stricte, elle peut ensuite être désactivée depuis Administration.
+Recommandation : tester OIDC depuis l'administration avant son activation et laisser le fallback désactivé dans les environnements exigeant une authentification centralisée stricte.
 
 ## 8. Import et glisser-déposer
 
@@ -196,7 +199,7 @@ Les fichiers peuvent être sélectionnés ou glissés-déposés. Une zone verte 
 
 Pour conserver une arborescence complète de dossiers, créez une archive ZIP : les chemins internes peuvent être convertis en chapitres BookStack.
 
-## 9. Moteur PDF/OCR V2
+## 9. Moteur PDF/OCR V3
 
 Le moteur PDF analyse chaque page :
 
@@ -212,11 +215,17 @@ L'IA reste optionnelle et la version originale du document reste disponible.
 
 Dans Administration, configurez l'URL du service IA, la clé éventuelle et le modèle. Les API compatibles OpenAI sont supportées, ainsi qu'un format JSON personnalisé et un preset Ollama.
 
-Pour les gros documents, StackBridge découpe le contenu en blocs en essayant de préserver les éléments logiques : titres, tableaux, listes et blocs de code. Les documents peuvent être améliorés un par un ou avec **Améliorer tous les fichiers**, qui les traite séquentiellement.
+Pour les gros documents, StackBridge découpe le contenu en blocs en essayant de préserver les éléments logiques : titres, tableaux, listes et blocs de code. Les documents peuvent être améliorés un par un ou avec **Améliorer tous les fichiers**. Le nombre de blocs traités en parallèle est réglable de 1 à 4 dans l'administration.
 
 Le sélecteur **Version pour tous** permet ensuite de choisir Originale ou Version IA pour l'ensemble des documents lorsque toutes les versions IA sont disponibles.
 
+Le bouton **Aperçu et révision** ouvre les deux versions du document. Si une version IA existe, elle peut être téléchargée en HTML autonome. Saisissez des commentaires dans le panneau de révision puis utilisez **Renvoyer à l'IA pour modification** : StackBridge applique la demande à la dernière version améliorée et conserve le fil des demandes de la session.
+
+La version choisie pour chaque document est celle envoyée à BookStack lors de l'import final.
+
 Par défaut, les images Base64 sont masquées avant l'appel IA puis restaurées après traitement afin d'éviter une consommation excessive du contexte. `AI_MAX_INPUT_TOKENS` vaut 3000 par défaut dans l'image Docker.
+
+Pour éviter l'utilisation détournée de la connexion IA, l'URL, le modèle et la clé sont toujours lus dans la configuration administrateur. Les valeurs éventuellement ajoutées à une requête depuis le navigateur sont ignorées.
 
 ## 11. Secrets et sécurité
 
@@ -236,6 +245,8 @@ SESSION_COOKIE_SECURE=true
 ```
 
 N'activez `TRUST_PROXY_HEADERS=true` que lorsque les connexions directes au backend sont contrôlées et que les en-têtes `X-Forwarded-*` proviennent du reverse proxy attendu.
+
+Les aperçus sont conservés uniquement en mémoire et liés à la session navigateur qui les a créés. Ils expirent après `TEMP_TTL_MINUTES` et le cache est plafonné par `CACHE_MAX_ITEMS`. La déconnexion supprime les aperçus de la session.
 
 ## 12. Diagnostic
 

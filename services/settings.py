@@ -9,7 +9,7 @@ SETTINGS_FILE=DATA_DIR/"settings.json"
 KEY_FILE=DATA_DIR/".settings.key"
 SECRET_FIELDS={"token_id","token_secret","ai_api_key","oidc_client_secret"}
 PREFIX="enc:v1:"
-DEFAULTS={"bookstack_url":"","token_id":"","token_secret":"","ai_url":"","ai_model":"","ai_api_key":"","ai_chunk_tokens":"2000","ai_parallel_chunks":"2","ai_custom_enabled":False,"ai_endpoint":"/chat/completions","ai_request_json":"","ai_response_path":"choices.0.message.content","verify_tls":True,"debug_logs":False,"send_images_to_ai":False,"oidc_enabled":False,"oidc_issuer":"","oidc_client_id":"","oidc_client_secret":"","oidc_scopes":"openid profile email","oidc_display_name":"SSO","oidc_local_fallback":True}
+DEFAULTS={"bookstack_url":"","token_id":"","token_secret":"","ai_url":"","ai_model":"","ai_api_key":"","ai_chunk_tokens":"2000","ai_parallel_chunks":"2","ai_custom_enabled":False,"ai_endpoint":"/chat/completions","ai_request_json":"","ai_response_path":"choices.0.message.content","verify_tls":True,"debug_logs":False,"send_images_to_ai":False,"oidc_enabled":False,"oidc_issuer":"","oidc_client_id":"","oidc_client_secret":"","oidc_scopes":"openid profile email","oidc_display_name":"SSO","oidc_local_fallback":False}
 
 def _fernet():
  key=os.getenv("SETTINGS_ENCRYPTION_KEY","").strip().encode()

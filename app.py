@@ -1,10 +1,11 @@
-import os,tempfile,time,uuid,hmac,zipfile,shutil,secrets,hashlib,base64
+import os,tempfile,time,uuid,hmac,zipfile,shutil,secrets,hashlib,base64,io,threading,html as html_lib
 from functools import wraps
 from pathlib import Path
 from flask import Flask,render_template,request,jsonify,session,redirect,url_for,send_file
 import requests
 from authlib.integrations.requests_client import OAuth2Session
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.utils import secure_filename
 from config import *
 from services import bookstack
 from services import settings
@@ -16,12 +17,58 @@ from services.sanitize import clean_html
 from version import APP_NAME,APP_DESCRIPTION,APP_VERSION
 
 app=Flask(__name__)
-app.config.update(MAX_CONTENT_LENGTH=MAX_UPLOAD_MB*1024*1024,SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE="Lax",SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE","false").lower()=="true")
+app.config.update(MAX_CONTENT_LENGTH=MAX_UPLOAD_MB*1024*1024,SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE="Lax",SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE","false").lower()=="true",SESSION_COOKIE_NAME=os.getenv("SESSION_COOKIE_NAME","stackbridge_session"))
 app.secret_key=SECRET_KEY
 if os.getenv("TRUST_PROXY_HEADERS","false").lower()=="true":
  app.wsgi_app=ProxyFix(app.wsgi_app,x_for=1,x_proto=1,x_host=1,x_port=1,x_prefix=1)
-CACHE={};LOGIN_ATTEMPTS={}
+CACHE={};CACHE_LOCK=threading.RLock();LOGIN_ATTEMPTS={}
+CACHE_MAX_ITEMS=max(10,int(os.getenv("CACHE_MAX_ITEMS","200")))
+OIDC_FALLBACK_WINDOW_SECONDS=max(60,int(os.getenv("OIDC_FALLBACK_WINDOW_SECONDS","600")))
 PUBLIC_PATHS={"/api/version","/api/health","/auth/login","/auth/oidc/login","/auth/oidc/callback","/auth/local"}
+
+def cache_owner():
+ if "cache_owner" not in session:session["cache_owner"]=secrets.token_urlsafe(24)
+ return session["cache_owner"]
+
+def purge_cache():
+ cutoff=time.time()-TEMP_TTL_MINUTES*60
+ with CACHE_LOCK:
+  expired=[key for key,value in CACHE.items() if value.get("time",0)<cutoff]
+  for key in expired:CACHE.pop(key,None)
+  while len(CACHE)>CACHE_MAX_ITEMS:
+   oldest=min(CACHE,key=lambda key:CACHE[key].get("time",0));CACHE.pop(oldest,None)
+ if expired:detail("Cache cleanup expired=%s remaining=%s",len(expired),len(CACHE))
+
+def cache_put(value):
+ purge_cache();key=str(uuid.uuid4());value={**value,"time":time.time(),"owner":cache_owner(),"revisions":value.get("revisions",[])}
+ with CACHE_LOCK:
+  if len(CACHE)>=CACHE_MAX_ITEMS:
+   oldest=min(CACHE,key=lambda item:CACHE[item].get("time",0));CACHE.pop(oldest,None)
+  CACHE[key]=value
+ return key
+
+def cache_get(key):
+ purge_cache()
+ with CACHE_LOCK:item=CACHE.get(key)
+ if not item:return None
+ owner=str(item.get("owner") or "")
+ if not owner or not hmac.compare_digest(owner,str(cache_owner())):return None
+ return item
+
+def clear_owned_cache():
+ owner=session.pop("cache_owner",None)
+ if not owner:return
+ with CACHE_LOCK:
+  keys=[key for key,value in CACHE.items() if hmac.compare_digest(str(value.get("owner") or ""),str(owner))]
+  for key in keys:CACHE.pop(key,None)
+
+def mark_oidc_failure():session["oidc_failure_at"]=time.time()
+
+def fallback_available():
+ try:return time.time()-float(session.get("oidc_failure_at",0))<=OIDC_FALLBACK_WINDOW_SECONDS
+ except (TypeError,ValueError):return False
+
+def clear_oidc_failure():session.pop("oidc_failure_at",None)
 
 def request_target():
  path=request.full_path if request.query_string else request.path
@@ -30,6 +77,7 @@ def request_target():
 
 @app.before_request
 def log_request_start():
+ purge_cache()
  request._started=time.perf_counter();detail("Route start method=%s path=%s content_length=%s",request.method,request.path,request.content_length)
  if request.path.startswith("/static/") or request.path.startswith("/admin") or request.path.startswith("/api/admin/") or request.path in PUBLIC_PATHS:return None
  cfg=settings.load()
@@ -96,17 +144,21 @@ def user_login():
  cfg=settings.load()
  if not cfg.get("oidc_enabled"):return redirect(url_for("home"))
  if session.get("user") or session.get("local_fallback"):return redirect(url_for("home"))
- session["login_next"]=safe_next(request.args.get("next"));return render_template("user_login.html",oidc_name=cfg.get("oidc_display_name") or "SSO",fallback=bool(cfg.get("oidc_local_fallback")),error=request.args.get("error"))
+ requested=request.args.get("next")
+ if requested:session["login_next"]=safe_next(requested)
+ elif "login_next" not in session:session["login_next"]=url_for("home")
+ return render_template("user_login.html",oidc_name=cfg.get("oidc_display_name") or "SSO",fallback=bool(cfg.get("oidc_local_fallback")) and fallback_available(),fallback_configured=bool(cfg.get("oidc_local_fallback")),error=request.args.get("error"))
 
 @app.get("/auth/oidc/login")
 def oidc_login():
  cfg=settings.load()
  if not cfg.get("oidc_enabled"):return redirect(url_for("home"))
  if session.get("user") or session.get("local_fallback"):return redirect(url_for("home"))
+ clear_oidc_failure()
  try:
   verify=tls_verify_value(cfg.get("verify_tls",True));meta=oidc_discovery(cfg.get("oidc_issuer"),verify);verifier=secrets.token_urlsafe(64);challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode();state=secrets.token_urlsafe(32);session["oidc_state"]=state;session["oidc_verifier"]=verifier
   client=OAuth2Session(cfg.get("oidc_client_id"),cfg.get("oidc_client_secret"),scope=cfg.get("oidc_scopes") or "openid profile email",redirect_uri=url_for("oidc_callback",_external=True),code_challenge_method="S256");uri,_=client.create_authorization_url(meta["authorization_endpoint"],state=state,code_challenge=challenge,code_challenge_method="S256",nonce=secrets.token_urlsafe(24));return redirect(uri)
- except Exception as e:logger.exception("OIDC login initialization failed");return redirect(url_for("user_login",error="OIDC indisponible : "+str(e)))
+ except Exception as e:mark_oidc_failure();logger.exception("OIDC login initialization failed");return redirect(url_for("user_login",error="OIDC indisponible : "+str(e)))
 
 @app.get("/auth/oidc/callback")
 def oidc_callback():
@@ -118,17 +170,18 @@ def oidc_callback():
   if meta.get("userinfo_endpoint"):
    userinfo=client.get(meta["userinfo_endpoint"],token=token,timeout=15,verify=verify);userinfo.raise_for_status();claims=userinfo.json()
   if not claims.get("sub"):raise ValueError("Le fournisseur OIDC n'a pas retourné de claim sub")
-  session["user"]={"sub":str(claims.get("sub")),"name":str(claims.get("name") or claims.get("preferred_username") or claims.get("email") or claims.get("sub")),"email":str(claims.get("email") or "")};session.pop("local_fallback",None);target=safe_next(session.pop("login_next",url_for("home")));logger.info("OIDC user authenticated sub=%s name=%s",session["user"]["sub"],session["user"]["name"]);return redirect(target)
- except Exception as e:logger.exception("OIDC callback failed");return redirect(url_for("user_login",error="Connexion OIDC impossible : "+str(e)))
+  session["user"]={"sub":str(claims.get("sub")),"name":str(claims.get("name") or claims.get("preferred_username") or claims.get("email") or claims.get("sub")),"email":str(claims.get("email") or "")};session.pop("local_fallback",None);clear_oidc_failure();target=safe_next(session.pop("login_next",url_for("home")));logger.info("OIDC user authenticated sub=%s name=%s",session["user"]["sub"],session["user"]["name"]);return redirect(target)
+ except Exception as e:mark_oidc_failure();logger.exception("OIDC callback failed");return redirect(url_for("user_login",error="Connexion OIDC impossible : "+str(e)))
 
 @app.get("/auth/local")
 def local_access():
  cfg=settings.load()
  if not cfg.get("oidc_enabled") or not cfg.get("oidc_local_fallback"):return redirect(url_for("user_login"))
- session["local_fallback"]=True;session.pop("user",None);logger.warning("Local fallback session started remote_addr=%s",request.remote_addr or "unknown");return redirect(safe_next(session.pop("login_next",url_for("home"))))
+ if not fallback_available():return redirect(url_for("user_login",error="Le fallback local est disponible uniquement après un échec OIDC récent."))
+ session["local_fallback"]=True;session.pop("user",None);clear_oidc_failure();logger.warning("Local fallback session started remote_addr=%s",request.remote_addr or "unknown");return redirect(safe_next(session.pop("login_next",url_for("home"))))
 
 @app.get("/auth/logout")
-def user_logout():session.pop("user",None);session.pop("local_fallback",None);return redirect(url_for("user_login"))
+def user_logout():clear_owned_cache();session.pop("user",None);session.pop("local_fallback",None);clear_oidc_failure();return redirect(url_for("user_login"))
 
 @app.get("/api/version")
 def version_info():return jsonify(name=APP_NAME,description=APP_DESCRIPTION,version=APP_VERSION)
@@ -173,6 +226,12 @@ def test_oidc():
   meta=oidc_discovery(issuer,verify);return jsonify(success=True,issuer=meta.get("issuer"),authorization_endpoint=meta.get("authorization_endpoint"),token_endpoint=meta.get("token_endpoint"))
  except Exception as e:logger.exception("OIDC discovery test failed");return jsonify(success=False,message=str(e)),400
 
+def improve_document(source,level="structure",feedback=""):
+ saved=settings.load();url=str(saved.get("ai_url") or "").strip();model=str(saved.get("ai_model") or "").strip()
+ if not url or not model:raise ValueError("Le service IA n'est pas configuré")
+ if level not in {"light","structure","enrich"}:level="structure"
+ return clean_html(improve(source,url,model,saved.get("ai_api_key") or "",level,bool(saved.get("send_images_to_ai",False)),bool(saved.get("ai_custom_enabled",False)),saved.get("ai_endpoint","/chat/completions"),saved.get("ai_request_json",""),saved.get("ai_response_path","choices.0.message.content"),saved.get("ai_chunk_tokens","2000"),saved.get("ai_parallel_chunks","2"),feedback=feedback))
+
 @app.post("/api/admin/password")
 @admin_required
 def change_admin_password():
@@ -211,7 +270,7 @@ def analyze():
   with tempfile.NamedTemporaryFile(suffix=extension,delete=False) as temp:shutil.copyfileobj(stream,temp);path=temp.name
   try:html,meta=convert(path,OCR_LANG);html=clean_html(html)
   finally:os.remove(path)
-  cache_id=str(uuid.uuid4());CACHE[cache_id]={"html":html,"ai":None,"meta":meta,"title":Path(filename).stem,"file":filename,"chapter":chname(filename,mode) if st else None,"time":time.time()};out.append({"id":cache_id,"title":CACHE[cache_id]["title"],"file":filename,"chapter":CACHE[cache_id]["chapter"],"meta":meta})
+  item={"html":html,"ai":None,"meta":meta,"title":Path(filename).stem,"file":filename,"chapter":chname(filename,mode) if st else None,"revisions":[]};cache_id=cache_put(item);out.append({"id":cache_id,"title":item["title"],"file":filename,"chapter":item["chapter"],"meta":meta})
  for f in files:
   e=Path(f.filename).suffix.lower()
   if e==".zip":
@@ -230,30 +289,64 @@ def analyze():
 
 @app.get("/api/preview/<k>")
 def preview(k):
- x=CACHE.get(k)
+ x=cache_get(k)
  if not x:return jsonify(message="Prévisualisation expirée"),404
- return jsonify(success=True,html=x["ai"] if request.args.get("version")=="ai" and x["ai"] else x["html"],has_ai=bool(x["ai"]))
+ return jsonify(success=True,html=x["ai"] if request.args.get("version")=="ai" and x["ai"] else x["html"],has_ai=bool(x["ai"]),revisions=x.get("revisions",[]))
 
 @app.post("/api/ai/<k>")
 def ai(k):
- x=CACHE.get(k)
+ x=cache_get(k)
  if not x:return jsonify(message="Prévisualisation expirée"),404
- d=request.json or {};saved=settings.load()
- try:x["ai"]=clean_html(improve(x["html"],d.get("url") or saved["ai_url"],d.get("model") or saved["ai_model"],d.get("api_key") or saved["ai_api_key"],d.get("level","structure"),bool(saved.get("send_images_to_ai",False)),bool(saved.get("ai_custom_enabled",False)),saved.get("ai_endpoint","/chat/completions"),saved.get("ai_request_json",""),saved.get("ai_response_path","choices.0.message.content"),saved.get("ai_chunk_tokens","2000")));return jsonify(success=True)
+ d=request.json or {}
+ try:
+  result=improve_document(x["html"],d.get("level","structure"))
+  with CACHE_LOCK:x["ai"]=result;x["revisions"]=[{"role":"assistant","message":"Version IA initiale générée."}];x["time"]=time.time()
+  return jsonify(success=True,revisions=x["revisions"])
  except Exception as e:logger.exception("AI improvement failed cache_id=%s",k);return jsonify(success=False,message=str(e)),400
+
+@app.post("/api/ai/<k>/revise")
+def revise_ai(k):
+ x=cache_get(k)
+ if not x:return jsonify(message="Prévisualisation expirée"),404
+ data=request.json or {};comments=str(data.get("comments") or "").strip()
+ if not comments:return jsonify(success=False,message="Ajoutez un commentaire de révision"),400
+ if len(comments)>4000:return jsonify(success=False,message="Le commentaire est limité à 4 000 caractères"),400
+ try:
+  result=improve_document(x.get("ai") or x["html"],data.get("level","structure"),feedback=comments)
+  with CACHE_LOCK:
+   revisions=x.setdefault("revisions",[]);revision_number=sum(1 for item in revisions if item.get("role")=="user")+1;x["ai"]=result;revisions.extend([{"role":"user","message":comments},{"role":"assistant","message":f"Révision IA n°{revision_number} générée."}]);x["time"]=time.time()
+  logger.info("AI revision completed cache_id=%s comments_chars=%s",k,len(comments));return jsonify(success=True,revisions=x["revisions"])
+ except Exception as e:logger.exception("AI revision failed cache_id=%s",k);return jsonify(success=False,message=str(e)),400
+
+@app.get("/api/download/<k>")
+def download_document(k):
+ x=cache_get(k)
+ if not x:return jsonify(message="Document expiré"),404
+ version=request.args.get("version","ai")
+ if version=="ai" and not x.get("ai"):return jsonify(success=False,message="Aucune version IA disponible"),409
+ content=x["ai"] if version=="ai" else x["html"];suffix="-ia" if version=="ai" else "-original";title=secure_filename(x.get("title") or "document") or "document"
+ document=f'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{html_lib.escape(x.get("title") or "Document")}</title><style>body{{max-width:980px;margin:40px auto;padding:0 24px;font:16px/1.6 Arial,sans-serif}}img{{max-width:100%;height:auto}}table{{border-collapse:collapse;width:100%}}th,td{{border:1px solid #bbb;padding:8px}}</style></head><body>{content}</body></html>'
+ return send_file(io.BytesIO(document.encode("utf-8")),mimetype="text/html; charset=utf-8",as_attachment=True,download_name=f"{title}{suffix}.html")
 
 @app.post("/api/import")
 def imp():
  try:
-  d=settings.resolve(request.json);selected=[q for q in d["items"] if q.get("selected")];identity=session.get("user") or {"name":"local-fallback" if session.get("local_fallback") else "local","sub":"","email":""};logger.info("BookStack import started actor=%s sub=%s selected=%s",identity.get("name"),identity.get("sub"),len(selected));cc=bookstack.chapters(d["url"],d["token_id"],d["token_secret"],d["book_id"]);res=[]
+  d=settings.resolve(request.json);selected=[q for q in d.get("items",[]) if q.get("selected")];resolved=[]
   for q in selected:
-   x=CACHE.get(q["id"])
-   if not x:continue
+   x=cache_get(q.get("id",""))
+   if not x:raise ValueError("Un document sélectionné a expiré ou n'appartient plus à cette session. Analysez-le de nouveau.")
+   version=q.get("version")
+   if version not in (None,"original","ai"):raise ValueError(f"Version d'import inconnue pour {x['file']}")
+   use_ai=version=="ai" or (version is None and q.get("use_ai") is True)
+   if use_ai and not x.get("ai"):raise ValueError(f"La version IA de {x['file']} n'est plus disponible. Générez-la de nouveau avant l'import.")
+   resolved.append((x,use_ai))
+  identity=session.get("user") or {"name":"local-fallback" if session.get("local_fallback") else "local","sub":"","email":""};logger.info("BookStack import started actor=%s sub=%s selected=%s",identity.get("name"),identity.get("sub"),len(selected));cc=bookstack.chapters(d["url"],d["token_id"],d["token_secret"],d["book_id"]);res=[]
+  for x,use_ai in resolved:
    cid=None
    if x["chapter"]:
     key=x["chapter"].lower();cid=cc.get(key)
     if not cid:cid=bookstack.create_chapter(d["url"],d["token_id"],d["token_secret"],d["book_id"],x["chapter"]);cc[key]=cid
-   html=x["ai"] if q.get("use_ai") and x["ai"] else x["html"];page=bookstack.create_page(d["url"],d["token_id"],d["token_secret"],x["title"],html,book_id=d["book_id"] if not cid else None,chapter_id=cid);res.append({"file":x["file"],"page":page})
+   content=x["ai"] if use_ai else x["html"];page=bookstack.create_page(d["url"],d["token_id"],d["token_secret"],x["title"],content,book_id=d["book_id"] if not cid else None,chapter_id=cid);res.append({"file":x["file"],"page":page,"version":"ai" if use_ai else "original"})
   return jsonify(success=True,results=res)
  except Exception as e:logger.exception("BookStack import failed");return jsonify(success=False,message=str(e)),400
 

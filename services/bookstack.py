@@ -12,7 +12,9 @@ def books(url,token_id,token_secret,verify=None):return sorted([{"id":x["id"],"n
 def chapters(url,token_id,token_secret,book_id,verify=None):return {x["name"].strip().lower():x["id"] for x in all_(url,"chapters",token_id,token_secret) if int(x.get("book_id",0))==int(book_id)}
 def new_chapter(url,token_id,token_secret,book_id,name,verify=None):
  detail("BookStack create chapter book_id=%s name=%s",book_id,name)
- response=request("POST",url.rstrip("/")+"/api/chapters",headers={**headers(token_id,token_secret),"Content-Type":"application/json"},json={"book_id":int(book_id),"name":name,"description":"Créé par StackBridge"},timeout=30);response.raise_for_status();return response.json()
+ response=request("POST",url.rstrip("/")+"/api/chapters",headers={**headers(token_id,token_secret),"Content-Type":"application/json"},json={"book_id":int(book_id),"name":name,"description":"Créé par StackBridge"},timeout=30);response.raise_for_status();payload=response.json();chapter_id=payload.get("id") or (payload.get("data") or {}).get("id")
+ if not chapter_id:raise RuntimeError("BookStack n'a pas retourné l'identifiant du chapitre créé")
+ return int(chapter_id)
 def new_page(url,token_id,token_secret,book_id,chapter_id,name,html,verify=None):
  payload={"name":name,"html":html};payload["chapter_id" if chapter_id else "book_id"]=int(chapter_id or book_id);detail("BookStack create page target=%s name=%s html_chars=%s",chapter_id or book_id,name,len(html))
  response=request("POST",url.rstrip("/")+"/api/pages",headers={**headers(token_id,token_secret),"Content-Type":"application/json"},json=payload,timeout=180);response.raise_for_status();return response.json()

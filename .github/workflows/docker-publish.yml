@@ -16,7 +16,38 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Validate release and source files
+        shell: bash
+        run: |
+          python -m compileall -q app.py services scripts tests
+          APP_VERSION="$(tr -d '[:space:]' < VERSION)" python scripts/check_release.py
+          ruff check --select E9,F63,F7,F82 app.py services scripts tests
+          node --check static/app.js
+          node --check static/admin.js
+
+      - name: Run automated tests
+        run: pytest -q
+
   docker:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

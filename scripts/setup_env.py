@@ -21,7 +21,11 @@ ADMIN_PASSWORD_HASH='{generate_password_hash(password,method='scrypt')}'
 SECRET_KEY={secrets.token_hex(32)}
 SETTINGS_ENCRYPTION_KEY={Fernet.generate_key().decode()}
 SESSION_COOKIE_SECURE=false
+SESSION_COOKIE_NAME=stackbridge_session
 TRUST_PROXY_HEADERS=false
+TEMP_TTL_MINUTES=120
+CACHE_MAX_ITEMS=200
+OIDC_FALLBACK_WINDOW_SECONDS=600
 """
 output.parent.mkdir(parents=True,exist_ok=True);output.write_text(content,encoding="utf-8")
 print(f"Configuration créée dans {output}. Protégez ce fichier et ne le publiez jamais.")
