@@ -44,7 +44,7 @@ jobs:
           node --check static/admin.js
 
       - name: Run automated tests
-        run: pytest -q
+        run: python -m pytest -q
 
   docker:
     needs: test
