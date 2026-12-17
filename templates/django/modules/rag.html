@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}RAG documentaire — StackAI{% endblock %}
+{% block content %}
+<a href="{% url 'stackai' %}">← Analyses individuelles</a>
+<header class="list-header"><div><h1>Bibliothèque RAG</h1><p>Indexez vos documents, sélectionnez un corpus et interrogez-le avec des réponses sourcées.</p></div><span class="tag {% if embedding_enabled %}success{% else %}pending{% endif %}">{% if embedding_enabled %}Embeddings configurés{% else %}Recherche BM25{% endif %}</span></header>
+<article class="module-panel">
+  <div class="module-header"><div><h2>Interroger le corpus</h2><p class="module-hint">Sélectionnez jusqu'à 20 documents parmi les index actualisés. Le modèle reçoit seulement les passages retrouvés et votre question.</p></div></div>
+  <form method="post" id="rag-question" class="module-form">{% csrf_token %}<label for="rag-query">Question</label><textarea id="rag-query" name="question" maxlength="1000" rows="3" placeholder="Quelles procédures décrivent la configuration 802.1X ?"></textarea><div class="module-actions"><button class="primary" name="action" value="ask" {% if not ai_configured %}disabled{% endif %}>Interroger les documents cochés</button><button class="secondary" name="action" value="index_selected">Indexer les documents cochés (version originale, 5 max.)</button></div></form>
+</article>
+<h2 class="module-heading">Mes documents indexables</h2>
+<div class="table-wrap"><table class="data-table"><thead><tr><th>Sélection</th><th>Document</th><th>Index</th><th>Actions</th></tr></thead><tbody>
+{% for item in docs %}<tr>
+  <td><input type="checkbox" form="rag-question" name="documents" value="{{ item.doc.pk }}" aria-label="Sélectionner {{ item.doc.title }}"></td>
+  <td><strong>{{ item.doc.title }}</strong><small>{{ item.doc.source_name }}</small></td>
+  <td>{% if item.fresh %}<span class="tag success">{{ item.doc.chunk_count }} passages</span><small>{{ item.index.version }} · {% if item.index.embedding_signature %}hybride{% else %}lexical{% endif %}</small>{% if item.index.indexed_chars < item.index.text_chars %}<small>Texte partiellement indexé</small>{% endif %}{% elif item.index %}<span class="tag pending">À actualiser</span>{% else %}<span class="tag">Non indexé</span>{% endif %}</td>
+  <td><div class="table-actions"><form method="post" class="rag-index-form">{% csrf_token %}<input type="hidden" name="document" value="{{ item.doc.pk }}"><select name="version" aria-label="Version à indexer"><option value="original">Originale</option><option value="ai">IA</option></select><button class="secondary" name="action" value="index">{% if item.index %}Réindexer{% else %}Indexer{% endif %}</button>{% if item.index %}<button class="danger" name="action" value="remove_index">Retirer</button>{% endif %}</form></div></td>
+</tr>{% empty %}<tr><td colspan="4">Importez d'abord un document dans StackBridge.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="module-hint">Une modification d'un document invalide son index. Sans serveur d'embeddings ou si celui-ci est indisponible, la recherche lexicale locale continue de fonctionner. Les contenus longs sont bornés à 160 000 caractères par document.</p>
+<h2 class="module-heading">Historique des questions</h2>
+<div class="module-stack">{% for answer in answers %}<article class="module-panel"><div class="module-header"><div><h3><a href="{% url 'stackai_rag_result' answer.pk %}">{{ answer.question }}</a></h3><p class="module-hint">{{ answer.created_at|date:"d/m/Y H:i" }} · {{ answer.retrieval_mode }}</p></div><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_answer"><input type="hidden" name="answer" value="{{ answer.pk }}"><button class="danger">Supprimer</button></form></div><p>{{ answer.answer|truncatechars:240 }}</p></article>{% empty %}<p class="module-empty">Aucune question enregistrée.</p>{% endfor %}</div>
+{% endblock %}

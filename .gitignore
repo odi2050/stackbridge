@@ -18,3 +18,7 @@ certs/
 !.env.example
 *.sqlite3*
 backup-*/
+
+node_modules/
+playwright-report/
+test-results/

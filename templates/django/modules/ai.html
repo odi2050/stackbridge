@@ -2,6 +2,7 @@
 {% block title %}StackAI — StackBridge{% endblock %}
 {% block content %}
 <header class="list-header"><div><h1>StackAI</h1><p>Résumez, indexez et interrogez le texte de vos documents.</p></div>{% if ai_configured %}<span class="tag success">IA configurée</span>{% else %}<span class="tag pending">IA non configurée</span>{% endif %}</header>
+<article class="module-panel"><div class="module-header"><div><h2>RAG multi-documents</h2><p class="module-hint">Indexez plusieurs documents et posez des questions à votre bibliothèque avec citations.</p></div><a class="button-link primary" href="{% url 'stackai_rag' %}">Ouvrir la bibliothèque</a></div></article>
 <article class="module-panel">
   <h2>Nouvelle analyse</h2>
   <p class="module-hint">Seuls les extraits textuels du document sélectionné sont transmis au modèle configuré. Les résultats peuvent être incomplets : vérifiez la portée et la source.</p>

@@ -1,5 +1,6 @@
 """Optional, authenticated tools sharing StackBridge's Django accounts and documents."""
 from functools import wraps
+import json
 from django.conf import settings as django_settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -12,6 +13,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from services import settings, document_ai
 from services.runtime import logger
 from .models import Course, Document, DocumentAnalysis, DocumentComment, DocumentShare, QuizAttempt, Workflow, WorkflowRun
+from . import workflow_graph
 from .module_forms import AnalysisForm, CourseForm, RunForm, WorkflowForm
 
 
@@ -46,7 +48,14 @@ def flow(request):
             return redirect("stackflow")
         if action == "start" and run_form.is_valid():
             w = run_form.cleaned_data["workflow"]
-            WorkflowRun.objects.create(owner=request.user, workflow=w, document=run_form.cleaned_data["document"], steps=w.steps)
+            if w.graph:
+                try:
+                    workflow_graph.start_run(request.user, w, run_form.cleaned_data["document"])
+                except ValueError as exc:
+                    messages.error(request, str(exc))
+                    return redirect("stackflow")
+            else:
+                WorkflowRun.objects.create(owner=request.user, workflow=w, document=run_form.cleaned_data["document"], steps=w.steps)
             messages.success(request, "Workflow démarré.")
             return redirect("stackflow")
     return render(request, "modules/flow.html", {"form": form, "run_form": run_form,
@@ -55,9 +64,49 @@ def flow(request):
 
 
 @module_access("flow")
+@require_http_methods(["GET", "POST"])
+def flow_builder(request, pk=None):
+    workflow = get_object_or_404(Workflow, pk=pk, owner=request.user) if pk else None
+    graph = workflow.graph if workflow and workflow.graph else workflow_graph.template_graph(workflow.steps if workflow else [])
+    name = workflow.name if workflow else "Nouveau workflow"
+    error = ""
+    if request.method == "POST":
+        name = request.POST.get("name", "").strip()
+        raw = request.POST.get("graph", "")
+        try:
+            if len(raw) > 60000 or not 1 <= len(name) <= 150:
+                raise ValueError("Nom ou taille du workflow invalide.")
+            parsed = json.loads(raw)
+            graph = workflow_graph.validate_graph(parsed)
+            if workflow:
+                workflow.name, workflow.graph = name, graph
+                workflow.save(update_fields=["name", "graph"])
+            else:
+                workflow = Workflow.objects.create(owner=request.user, name=name, graph=graph)
+            messages.success(request, "Workflow visuel enregistré.")
+            return redirect("stackflow")
+        except (ValueError, TypeError) as exc:
+            error = str(exc)
+            # Preserve submitted editing state only if structurally representable by the browser.
+            if isinstance(locals().get("parsed"), dict) and isinstance(parsed.get("nodes"), list) and isinstance(parsed.get("edges"), list):
+                graph = parsed
+    return render(request, "modules/flow_builder.html", {"workflow": workflow, "name": name, "graph": graph, "error": error})
+
+
+@module_access("flow")
 @require_POST
 def flow_step(request, pk):
     run = get_object_or_404(WorkflowRun, pk=pk, owner=request.user, document__owner=request.user)
+    if run.graph:
+        try:
+            message = workflow_graph.execute(run, request.user, request.POST.get("action"), request.POST.get("node"),
+                request.POST.get("step"), request.POST.get("branch"), request.POST.get("note", ""), create_analysis)
+            messages.success(request, message)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        except Exception:
+            messages.error(request, "Échec du bloc. Vérifiez le journal et relancez-le.")
+        return redirect("stackflow")
     if run.cancelled or run.finished:
         messages.error(request, "Ce workflow est terminé ou annulé.")
         return redirect("stackflow")
@@ -129,11 +178,17 @@ def collab_doc(request, key):
             identifier = request.POST.get("recipient", "").strip()[:254]
             users = list(get_user_model().objects.filter(Q(username__iexact=identifier) | Q(email__iexact=identifier), is_active=True).exclude(pk=request.user.pk)[:2]) if identifier else []
             if len(users) == 1:
-                DocumentShare.objects.get_or_create(document=doc, recipient=users[0])
+                DocumentShare.objects.update_or_create(document=doc, recipient=users[0], defaults={"can_edit": request.POST.get("can_edit") == "1"})
                 logger.info("Document shared actor=%s document=%s recipient=%s", request.user.pk, doc.pk, users[0].pk)
                 messages.success(request, "Accès accordé.")
             else:
                 messages.error(request, "Compte actif unique introuvable. Utilisez son identifiant exact.")
+        elif action == "role" and owner:
+            share = request.POST.get("share", "")
+            if not share.isdigit() or request.POST.get("role") not in {"read", "edit"}:
+                raise Http404
+            DocumentShare.objects.filter(document=doc, pk=share).update(can_edit=request.POST["role"] == "edit")
+            messages.success(request, "Droits de collaboration mis à jour.")
         elif action == "revoke" and owner:
             DocumentShare.objects.filter(document=doc, pk=request.POST.get("share") if request.POST.get("share", "").isdigit() else None).delete()
             logger.info("Document share revoked actor=%s document=%s", request.user.pk, doc.pk)
@@ -152,6 +207,7 @@ def collab_doc(request, key):
         return redirect("stackcollab_doc", key=key)
     return render(request, "modules/collab_doc.html", {"doc": doc, "is_owner": owner,
         "shares": doc.shares.select_related("recipient") if owner else [],
+        "has_draft": hasattr(doc, "collaborative_draft"),
         "comments": doc.comments.select_related("author").order_by("-created_at")[:100],
         "preview": document_ai.plain_text(doc.ai_html if doc.preferred_version == "ai" and doc.ai_html else doc.original_html)[:30000]})
 

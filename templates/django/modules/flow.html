@@ -1,18 +1,17 @@
 {% extends "base.html" %}
 {% block title %}StackFlow — StackBridge{% endblock %}
 {% block content %}
-<header class="list-header"><div><h1>StackFlow</h1><p>Créez des workflows réutilisables et suivez leur exécution sur vos documents.</p></div></header>
+<header class="list-header"><div><h1>StackFlow</h1><p>Créez des workflows visuels et exécutez-les sur vos documents.</p></div><a class="button-link primary" href="{% url 'stackflow_builder' %}">Nouveau workflow visuel</a></header>
 <div class="module-grid">
   <article class="module-panel">
-    <h2>Nouveau workflow</h2>
-    <p class="module-hint">Une étape par ligne. Écrivez <code>@resume</code> pour déclencher un résumé StackAI. Les autres étapes sont validées manuellement.</p>
-    <form method="post" class="module-form">{% csrf_token %}<input type="hidden" name="action" value="create">{{ form.as_p }}<button class="primary">Enregistrer le workflow</button></form>
+    <h2>Mes workflows</h2>
+    {% for flow in workflows %}<div class="module-list-line"><div><strong>{{ flow.name }}</strong><br><span>{% if flow.graph %}Graphe · {{ flow.graph.nodes|length }} blocs{% else %}Linéaire · {{ flow.steps|length }} étapes{% endif %}</span></div><a class="button-link secondary" href="{% url 'stackflow_builder_edit' flow.pk %}">Éditer le graphe</a></div>{% empty %}<p class="module-hint">Créez votre premier modèle dans l'éditeur visuel.</p>{% endfor %}
+    <details {% if form.errors %}open{% endif %}><summary>Créer un workflow linéaire</summary><p class="module-hint">Format historique : une étape par ligne. Écrivez <code>@resume</code> pour un résumé StackAI.</p><form method="post" class="module-form">{% csrf_token %}<input type="hidden" name="action" value="create">{{ form.as_p }}<button class="secondary">Enregistrer</button></form></details>
   </article>
   <article class="module-panel">
     <h2>Démarrer une exécution</h2>
+    <p class="module-hint">Chaque exécution conserve une copie du modèle. La modification du graphe n'altère pas les exécutions déjà démarrées.</p>
     <form method="post" class="module-form">{% csrf_token %}<input type="hidden" name="action" value="start">{{ run_form.as_p }}<button class="primary">Démarrer</button></form>
-    <h3>Mes modèles</h3>
-    {% for flow in workflows %}<div class="module-list-line"><strong>{{ flow.name }}</strong><span>{{ flow.steps|length }} étapes</span></div>{% empty %}<p class="module-hint">Aucun modèle.</p>{% endfor %}
   </article>
 </div>
 <h2 class="module-heading">Mes exécutions</h2>
@@ -20,14 +19,29 @@
 {% for run in runs %}
 <article class="module-panel">
   <div class="module-header"><div><h3>{{ run.workflow.name }}</h3><a href="{% url 'home' %}?document={{ run.document_id }}#review">{{ run.document.title }}</a></div>
-    {% if run.cancelled %}<span class="tag">Annulé</span>{% elif run.finished %}<span class="tag success">Terminé</span>{% else %}<span class="tag pending">En cours</span>{% endif %}
+    {% if run.cancelled %}<span class="tag">Annulé</span>{% elif run.finished %}<span class="tag success">Terminé</span>{% elif run.graph_state == 'failed' %}<span class="tag failed">Échec — relançable</span>{% elif run.graph_state == 'running' %}<span class="tag pending">Exécution en cours</span>{% else %}<span class="tag pending">En attente</span>{% endif %}
   </div>
+  {% if run.graph %}
+    <p class="module-hint">{{ run.completed }} blocs exécutés{% if not run.finished and not run.cancelled %} · Bloc actuel : {{ run.next_step.label }}{% endif %}</p>
+    {% if not run.cancelled and not run.finished %}
+    <form method="post" action="{% url 'stackflow_step' run.pk %}" class="module-form">{% csrf_token %}<input type="hidden" name="step" value="{{ run.completed }}"><input type="hidden" name="node" value="{{ run.current_node }}">
+      {% if run.graph_state == 'running' %}
+      <p class="module-hint">Un appel est déjà en cours. Rechargez la page ; si le processus a été interrompu, la récupération est permise après dix minutes.</p>
+      <button class="secondary" name="action" value="recover">Récupérer une exécution interrompue</button>
+      {% else %}
+      <label for="note-{{ run.pk }}">Note d'exécution (facultative)</label><input id="note-{{ run.pk }}" name="note" maxlength="1000">
+      {% if run.next_step.type == 'decision' %}<label for="branch-{{ run.pk }}">Sortie de la décision</label><select name="branch" id="branch-{{ run.pk }}" required><option value="yes">Oui</option><option value="no">Non</option></select>{% endif %}
+      <div class="module-actions"><button class="primary" name="action" value="advance">{% if run.next_step.type == 'manual' or run.next_step.type == 'decision' %}Valider et continuer{% else %}Exécuter le bloc et continuer{% endif %}</button><button name="action" value="cancel" class="secondary">Annuler l'exécution</button></div>
+      {% endif %}
+    </form>
+    {% endif %}
+  {% else %}
   <progress value="{{ run.completed }}" max="{{ run.steps|length }}"></progress><p class="module-hint">{{ run.completed }} / {{ run.steps|length }} étapes</p>
   <ol class="flow-steps">{% for step in run.steps %}<li class="{% if forloop.counter <= run.completed %}done{% endif %}">{{ step.label }}</li>{% endfor %}</ol>
   {% if not run.cancelled and not run.finished %}
   <form method="post" action="{% url 'stackflow_step' run.pk %}" class="module-form">{% csrf_token %}<input type="hidden" name="step" value="{{ run.completed }}"><label for="note-{{ run.pk }}">Note d'exécution (facultative)</label><input id="note-{{ run.pk }}" name="note" maxlength="1000"><div class="module-actions"><button class="primary" name="action" value="advance">{% if run.next_step.kind == 'ai' %}Exécuter le résumé IA{% else %}Valider l'étape{% endif %}</button><button name="action" value="cancel" class="secondary">Annuler l'exécution</button></div></form>
-  {% endif %}
-  {% if run.events %}<details><summary>Journal des étapes</summary><ul>{% for event in run.events %}<li>{{ event.label }} — {{ event.at }}{% if event.note %} : {{ event.note }}{% endif %}{% if event.analysis_id and 'ai' in enabled_modules %} · <a href="{% url 'stackai' %}#analysis-{{ event.analysis_id }}">Résultat IA</a>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+  {% endif %}{% endif %}
+  {% if run.events %}<details><summary>Journal des blocs exécutés</summary><ul>{% for event in run.events %}<li>{{ event.label }} — {{ event.at }}{% if event.branch %} · sortie {{ event.branch }}{% endif %}{% if event.note %} : {{ event.note }}{% endif %}{% if event.analysis_id and 'ai' in enabled_modules %} · <a href="{% url 'stackai' %}#analysis-{{ event.analysis_id }}">Résultat IA</a>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
 </article>
 {% empty %}<p class="module-empty">Aucune exécution. Créez un workflow et choisissez un document importé.</p>{% endfor %}
 </div>

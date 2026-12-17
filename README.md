@@ -1,13 +1,13 @@
-# StackBridge 2 — Plateforme documentaire auto-hébergée
+# StackBridge 2.1 — Plateforme documentaire auto-hébergée
 
 StackBridge est une suite modulaire open source basée sur Django 5.2 LTS. Elle fonctionne en Docker, avec SQLite, sans CDN ni service frontend externe. Le module historique importe des documents vers BookStack ; quatre outils complémentaires partagent les mêmes comptes, paramètres et documents.
 
 | Outil | Fonctionnalités |
 |---|---|
 | StackBridge | Import DOCX/Word, PDF, Markdown, HTML, TXT, images, dossiers et ZIP ; OCR, prévisualisation, versions originale/IA, révisions et publication BookStack. |
-| StackFlow | Modèles de workflows documentaires, étapes manuelles et résumé IA, suivi des exécutions et journal. |
-| StackAI | Résumés, mots-clés et questions sur le texte des documents ; historique privé, modèle IA configuré par l'administrateur. |
-| StackCollab | Partage nominatif de documents, lecture, commentaires et résolution ; retrait d'accès. |
+| StackFlow | Éditeur visuel avec blocs, connexions, conditions, branches, actions IA et journal d’exécution. |
+| StackAI | Résumés, mots-clés et RAG multi-documents avec citations ; recherche lexicale ou sémantique, historique privé. |
+| StackCollab | Partage nominatif, commentaires, coédition de brouillons avec synchronisation, historique et conflits. |
 | StackLearn | Création de formations et de QCM, catalogue publié, scores par apprenant. |
 
 Les modules sont inclus dans la même image, activables individuellement avec `STACKBRIDGE_MODULES`. Les documents et les résultats persistent en base. La suite prend en charge les comptes Django, OIDC/Keycloak (Authorization Code + PKCE), le fallback local, les certificats internes et les reverse proxies.
@@ -61,7 +61,7 @@ docker compose up -d
 docker compose logs -f stackbridge
 ```
 
-Les migrations s'appliquent automatiquement au démarrage. Pour figer une version, définir `APP_VERSION=2.0.0` dans .env ; par défaut le tag reste `latest`.
+Les migrations s'appliquent automatiquement au démarrage. Pour figer une version, définir `APP_VERSION=2.1.0` dans .env ; par défaut le tag reste `latest`.
 
 ### Installation sans Internet
 
@@ -76,6 +76,18 @@ docker load -i stackbridge-latest.tar
 docker compose up -d --pull never
 ```
 Créez la configuration et le superutilisateur comme ci-dessus s'il s'agit d'une installation neuve. Aucun CDN ni service externe n'est nécessaire ; les appels API ciblent vos services configurés.
+
+## Activer la recherche sémantique StackAI
+
+Le RAG multi-documents fonctionne immédiatement en mode lexical BM25. Pour ajouter les embeddings, déclarez un modèle compatible OpenAI dans `.env` :
+
+```dotenv
+RAG_EMBEDDING_URL=http://serveur-embeddings:11434/v1
+RAG_EMBEDDING_MODEL=nomic-embed-text
+RAG_EMBEDDING_API_KEY=
+```
+
+L'adresse est un exemple : le fournisseur/model doit être déployé et accessible depuis Docker. En production, utiliser HTTPS et les certificats adaptés. Réindexez vos documents après modification du modèle d'embeddings. Le LLM de génération reste celui configuré dans Administration. La clé du modèle de chat n'est pas transmise à un autre fournisseur.
 
 ## Activer ou désactiver les outils
 
@@ -97,7 +109,7 @@ docker compose -f docker-compose.dev.yml exec stackbridge python manage.py creat
 
 Le compose de développement utilise 5051 et des volumes dédiés. Pour exécuter sans Docker, installer les dépendances Python et système (Tesseract, Pandoc, LibreOffice), puis `python manage.py migrate` et `python manage.py runserver` dans un environnement de développement configuré.
 
-Tests : `DJANGO_DEBUG=true python manage.py test workspace` et `python -m pytest -q` (tests historiques des services/Flask). CI : contrôles de migrations, tests, build et publication Docker multiarchitecture.
+Tests : `DJANGO_DEBUG=true python manage.py test workspace` et `python -m pytest -q` (tests historiques des services/Flask). CI : contrôles de migrations, tests Django, scénarios navigateur Playwright, build et publication Docker multiarchitecture.
 
 ## Sécurité
 

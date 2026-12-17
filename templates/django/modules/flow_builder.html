@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Éditeur visuel — StackFlow{% endblock %}
+{% block content %}
+<a href="{% url 'stackflow' %}">← Workflows</a>
+<header class="list-header"><div><h1>Éditeur de workflow</h1><p>Assemblez les blocs, connectez leurs sorties et définissez leurs paramètres.</p></div></header>
+{% if error %}<p class="module-message error" role="alert">{{ error }}</p>{% endif %}
+<form id="graph-form" method="post" class="module-form">{% csrf_token %}
+  <div class="graph-toolbar">
+    <label for="workflow-name">Nom du workflow</label>
+    <input id="workflow-name" name="name" required maxlength="150" value="{{ name }}">
+    <label for="add-kind">Ajouter un bloc</label>
+    <select id="add-kind">
+      <option value="manual">Validation humaine</option><option value="summary">Résumé IA</option>
+      <option value="keywords">Mots-clés IA</option><option value="question">Question IA</option>
+      <option value="condition">Condition automatique</option><option value="decision">Décision humaine</option><option value="end">Fin</option>
+    </select>
+    <button class="secondary" type="button" id="add-node">Ajouter</button><button class="primary" type="submit">Enregistrer</button>
+  </div>
+  <input type="hidden" name="graph" id="graph-data">
+  <div class="graph-workbench">
+    <div class="graph-viewport" id="graph-viewport" aria-label="Zone de construction du workflow" tabindex="0">
+      <div id="graph-stage" class="graph-stage">
+        <svg id="graph-lines" width="2820" height="1640" aria-hidden="true"></svg>
+        <div id="graph-nodes"></div>
+      </div>
+    </div>
+    <aside class="graph-inspector module-panel" aria-label="Paramètres du bloc">
+      <h2>Propriétés du bloc</h2><p id="graph-type" class="module-hint"></p>
+      <label for="node-label">Nom</label><input id="node-label" maxlength="150">
+      <div id="prompt-fields" hidden><label for="node-prompt" id="prompt-label">Question ou texte à rechercher</label><textarea id="node-prompt" maxlength="500" rows="3"></textarea></div>
+      <div id="source-fields" hidden><label for="node-source">Source de la condition</label><select id="node-source"><option value="document">Document original</option><option value="last_ai">Dernière réponse IA</option></select></div>
+      <div id="graph-ports"></div>
+      <button type="button" id="remove-node" class="secondary">Supprimer le bloc</button>
+      <p class="module-hint">Glissez les blocs ou utilisez les flèches du clavier. Pour relier deux blocs, choisissez une sortie puis cliquez sur la cible.</p>
+    </aside>
+  </div>
+  <p id="graph-status" class="module-message" role="status">Sélectionnez un bloc pour changer ses propriétés.</p>
+</form>
+{{ graph|json_script:"initial-graph" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'stackflow-graph.js' %}" defer></script>{% endblock %}

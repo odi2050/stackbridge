@@ -3,14 +3,16 @@
 {% block content %}
 <a href="{% url 'stackcollab' %}">← Collaboration</a>
 <header class="list-header"><div><h1>{{ doc.title }}</h1><p>Discussion de relecture · {{ doc.owner.get_full_name|default:doc.owner.username }}</p></div>{% if is_owner %}<a class="button-link secondary" href="{% url 'home' %}?document={{ doc.id }}#review">Modifier dans StackBridge</a>{% endif %}</header>
+<article class="module-panel"><div class="module-header"><div><h2>Brouillon collaboratif</h2><p class="module-hint">Coédition en texte/Markdown, synchronisation des révisions et fusion des modifications indépendantes.</p></div>
+{% if has_draft %}<a class="button-link primary" href="{% url 'stackcollab_editor' doc.pk %}">Ouvrir le brouillon partagé</a>{% elif is_owner %}<form method="post" action="{% url 'stackcollab_editor' doc.pk %}">{% csrf_token %}<button class="primary" name="action" value="create">Créer le brouillon</button></form>{% else %}<span class="tag">Le propriétaire doit démarrer le brouillon</span>{% endif %}</div></article>
 <div class="module-grid">
 <article class="module-panel"><h2>Aperçu texte</h2><p class="module-hint">Version sélectionnée, limitée aux 30 000 premiers caractères.</p><div class="module-prose module-preview">{{ preview }}</div></article>
 <article class="module-panel"><h2>Participants</h2>
 {% if is_owner %}
-<p class="module-hint">Le partage permet uniquement la lecture du document et la participation à cette discussion.</p>
-<form class="module-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="share"><label for="recipient">Identifiant ou e-mail exact</label><input id="recipient" name="recipient" required maxlength="254"><button class="primary">Partager</button></form>
-{% for share in shares %}<div class="module-list-line"><span>{{ share.recipient.get_full_name|default:share.recipient.username }}</span><form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="share" value="{{ share.id }}"><button class="secondary">Retirer</button></form></div>{% empty %}<p class="module-hint">Aucun partage actif.</p>{% endfor %}
-{% else %}<p>Vous disposez d'un accès de relecture accordé par le propriétaire.</p>{% endif %}
+<p class="module-hint">Choisissez un accès de lecture/commentaire ou autorisez explicitement la coédition du brouillon.</p>
+<form class="module-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="share"><label for="recipient">Identifiant ou e-mail exact</label><input id="recipient" name="recipient" required maxlength="254"><label class="quiz-option"><input type="checkbox" name="can_edit" value="1"> Autoriser la coédition</label><button class="primary">Partager</button></form>
+{% for share in shares %}<div class="module-list-line"><span>{{ share.recipient.get_full_name|default:share.recipient.username }} · {% if share.can_edit %}Éditeur{% else %}Lecteur{% endif %}</span><div class="module-actions"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="role"><input type="hidden" name="share" value="{{ share.id }}"><button class="secondary" name="role" value="{% if share.can_edit %}read{% else %}edit{% endif %}">{% if share.can_edit %}Lecture seule{% else %}Autoriser édition{% endif %}</button></form><form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="share" value="{{ share.id }}"><button class="danger">Retirer</button></form></div></div>{% empty %}<p class="module-hint">Aucun partage actif.</p>{% endfor %}
+{% else %}<p>Votre permission de lecture ou d'édition du brouillon est gérée par le propriétaire.</p>{% endif %}
 </article></div>
 <h2 class="module-heading">Commentaires</h2>
 <article class="module-panel"><form method="post" class="module-form">{% csrf_token %}<input type="hidden" name="action" value="comment"><label for="comment-text">Votre commentaire</label><textarea rows="3" name="text" id="comment-text" required maxlength="4000"></textarea><button class="primary">Ajouter</button></form></article>

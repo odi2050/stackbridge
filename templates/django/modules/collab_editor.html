@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Brouillon partagé — StackCollab{% endblock %}
+{% block content %}
+<a href="{% url 'stackcollab_doc' doc.pk %}">← Discussion du document</a>
+<header class="list-header"><div><h1>{{ doc.title }}</h1><p>Brouillon collaboratif synchronisé · {% if can_edit %}édition autorisée{% else %}lecture seule{% endif %}</p></div><div><span class="tag" id="draft-revision">Révision {{ draft.revision }}</span></div></header>
+<div id="collab-workspace" data-sync="{% url 'stackcollab_sync' doc.pk %}" data-edit="{% if can_edit %}1{% else %}0{% endif %}">
+  <article class="module-panel">
+    <div class="module-header"><div><h2>Édition simultanée</h2><p class="module-hint">Texte/Markdown, sauvegarde automatique. Les changements sur des passages distincts sont fusionnés. Le document source et ses images restent intacts.</p></div><div id="draft-people" class="draft-people" aria-live="polite"></div></div>
+    <p id="draft-status" class="module-message" role="status">Connexion au brouillon…</p>
+    <label for="draft-text">Brouillon partagé</label><textarea id="draft-text" class="draft-text" maxlength="100000" rows="18" {% if not can_edit %}readonly{% endif %}></textarea>
+    {% if can_edit %}<div class="module-actions"><button id="draft-save" class="primary" type="button">Enregistrer maintenant</button></div>{% endif %}
+    <div id="conflict-panel" class="module-message error" hidden>
+      <h3>Modifications concurrentes</h3><p>Votre texte local est conservé dans l'éditeur. Comparez-le avec la dernière version du serveur avant de choisir.</p>
+      <label for="remote-text">Version reçue du serveur</label><textarea id="remote-text" class="draft-text" rows="8" readonly></textarea>
+      <div class="module-actions"><button class="secondary" type="button" id="accept-remote">Adopter la version serveur</button><button class="primary" type="button" id="save-merge">Enregistrer ma fusion manuelle</button></div>
+    </div>
+  </article>
+  {% if is_owner %}
+  <article class="module-panel"><h2>Versions</h2><p class="module-hint">L'export crée un nouveau document StackBridge à partir du texte actuel, sans écraser l'original.</p>
+    <form method="post" class="module-form draft-version-form">{% csrf_token %}<input type="hidden" name="revision" value="{{ draft.revision }}"><button class="primary" name="action" value="export">Exporter comme nouveau document</button></form>
+    <details><summary>Historique des dernières révisions (actualiser la page pour le mettre à jour)</summary>
+    {% for revision in history %}<div class="module-list-line"><span>Révision {{ revision.revision }} · {{ revision.author.get_full_name|default:revision.author.username|default:"Compte supprimé" }} · {{ revision.created_at|date:"d/m/Y H:i:s" }}</span>{% if revision.revision != draft.revision %}<form method="post" class="draft-version-form" data-confirm="Restaurer le contenu de cette révision dans une nouvelle révision ?">{% csrf_token %}<input type="hidden" name="action" value="restore"><input type="hidden" name="restore_revision" value="{{ revision.revision }}"><input type="hidden" name="revision" value="{{ draft.revision }}"><button class="secondary">Restaurer</button></form>{% endif %}</div>{% endfor %}
+    </details>
+  </article>
+  {% endif %}
+</div>
+{{ initial|json_script:"draft-initial" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'stackcollab-live.js' %}" defer></script>{% endblock %}

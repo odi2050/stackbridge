@@ -39,6 +39,7 @@ class Workflow(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     name = models.CharField(max_length=150)
     steps = models.JSONField(default=list)
+    graph = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -50,6 +51,11 @@ class WorkflowRun(models.Model):
     document = models.ForeignKey(Document, on_delete=models.CASCADE)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     steps = models.JSONField(default=list)
+    graph = models.JSONField(default=dict, blank=True)
+    current_node = models.CharField(max_length=40, blank=True)
+    graph_state = models.CharField(max_length=12, default="waiting")
+    execution_token = models.CharField(max_length=40, blank=True)
+    execution_started = models.DateTimeField(null=True, blank=True)
     completed = models.PositiveIntegerField(default=0)
     events = models.JSONField(default=list)
     cancelled = models.BooleanField(default=False)
@@ -57,10 +63,12 @@ class WorkflowRun(models.Model):
 
     @property
     def finished(self):
-        return self.completed >= len(self.steps)
+        return self.graph_state == "done" if self.graph else self.completed >= len(self.steps)
 
     @property
     def next_step(self):
+        if self.graph:
+            return next((node for node in self.graph.get("nodes", []) if node["id"] == self.current_node), None)
         return self.steps[self.completed] if not self.finished else None
 
 
@@ -79,6 +87,7 @@ class DocumentAnalysis(models.Model):
 class DocumentShare(models.Model):
     document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name="shares")
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="shared_documents")
+    can_edit = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -111,3 +120,81 @@ class QuizAttempt(models.Model):
     score = models.PositiveSmallIntegerField()
     total = models.PositiveSmallIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class DocumentIndex(models.Model):
+    document = models.OneToOneField(Document, on_delete=models.CASCADE, related_name="rag_index")
+    version = models.CharField(max_length=10)
+    source_updated_at = models.DateTimeField()
+    text_chars = models.PositiveIntegerField()
+    indexed_chars = models.PositiveIntegerField()
+    embedding_signature = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(auto_now=True)
+
+
+class DocumentChunk(models.Model):
+    index = models.ForeignKey(DocumentIndex, on_delete=models.CASCADE, related_name="chunks")
+    position = models.PositiveIntegerField()
+    text = models.TextField()
+    embedding = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["index", "position"], name="unique_rag_chunk_position")]
+
+
+class RagAnswer(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    question = models.TextField()
+    answer = models.TextField()
+    retrieval_mode = models.CharField(max_length=24)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class RagCitation(models.Model):
+    answer = models.ForeignKey(RagAnswer, on_delete=models.CASCADE, related_name="citations")
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name="rag_citations")
+    position = models.PositiveSmallIntegerField()
+    chunk_number = models.PositiveIntegerField()
+    source_version = models.CharField(max_length=10)
+    excerpt = models.TextField()
+
+    class Meta:
+        ordering = ["position"]
+        constraints = [models.UniqueConstraint(fields=["answer", "position"], name="unique_rag_citation_position")]
+
+
+class CollaborativeDraft(models.Model):
+    document = models.OneToOneField(Document, on_delete=models.CASCADE, related_name="collaborative_draft")
+    content = models.TextField()
+    revision = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+
+
+class DraftRevision(models.Model):
+    draft = models.ForeignKey(CollaborativeDraft, on_delete=models.CASCADE, related_name="history")
+    revision = models.PositiveIntegerField()
+    content = models.TextField()
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["draft", "revision"], name="unique_collab_revision")]
+        ordering = ["-revision"]
+
+
+class DraftPresence(models.Model):
+    draft = models.ForeignKey(CollaborativeDraft, on_delete=models.CASCADE, related_name="presence")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    last_seen = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["draft", "user"], name="unique_draft_presence")]
+
+
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
+
+@receiver(pre_delete, sender=Document)
+def remove_derived_rag_answers(sender, instance, **kwargs):
+    RagAnswer.objects.filter(citations__document=instance).delete()

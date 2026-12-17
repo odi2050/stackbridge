@@ -1,16 +1,22 @@
 from django.contrib import admin
 from django.urls import path
-from workspace import views, module_views
+from workspace import views, module_views, advanced_views
 
 urlpatterns = [
     path("", views.home, name="home"),
     path("documents/", views.documents, name="documents"),
     path("documents/<uuid:key>/delete", views.delete_document, name="delete_document"),
     path("flow/", module_views.flow, name="stackflow"),
+    path("flow/builder/", module_views.flow_builder, name="stackflow_builder"),
+    path("flow/builder/<int:pk>/", module_views.flow_builder, name="stackflow_builder_edit"),
     path("flow/<int:pk>/step", module_views.flow_step, name="stackflow_step"),
     path("intelligence/", module_views.ai, name="stackai"),
+    path("intelligence/rag/", advanced_views.rag_workspace, name="stackai_rag"),
+    path("intelligence/rag/<int:pk>/", advanced_views.rag_result, name="stackai_rag_result"),
     path("collaboration/", module_views.collab, name="stackcollab"),
     path("collaboration/<uuid:key>/", module_views.collab_doc, name="stackcollab_doc"),
+    path("collaboration/<uuid:key>/editor/", advanced_views.draft_editor, name="stackcollab_editor"),
+    path("collaboration/<uuid:key>/sync", advanced_views.draft_sync, name="stackcollab_sync"),
     path("learn/", module_views.learn, name="stacklearn"),
     path("learn/<int:pk>/", module_views.course_detail, name="stacklearn_course"),
     path("history/", views.history, name="history"),

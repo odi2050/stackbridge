@@ -2,6 +2,13 @@
 
 Toutes les modifications importantes de StackBridge sont documentées ici. Le projet suit [Semantic Versioning](https://semver.org/lang/fr/) et le format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [2.1.0] - 2026-12-17
+
+- StackFlow : éditeur visuel de graphes par glisser-déposer avec connexions, branches, conditions, validations humaines, blocs IA, exécutions figées et reprise des erreurs.
+- StackAI : bibliothèque RAG multi-documents, index persistants, classement BM25 et embeddings OpenAI-compatibles facultatifs, réponses sourcées et détection des index obsolètes.
+- StackCollab : partage lecture/édition, brouillons texte/Markdown à plusieurs utilisateurs, présence, sauvegarde automatique, fusion des modifications disjointes, résolution des conflits et historique de révisions.
+- Tests backend et nouveaux scénarios navigateur Playwright. Migrations additives ; conserver les volumes et clés existants.
+
 ## [2.0.0] - 2026-12-17
 
 - Migration de l'application vers Django 5.2 LTS : comptes, rôles, stockage persistant, OIDC et fallback local.

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Réponse sourcée — StackAI{% endblock %}
+{% block content %}
+<a href="{% url 'stackai_rag' %}">← Bibliothèque RAG</a>
+<header class="list-header"><div><h1>Réponse documentaire</h1><p>{{ answer.created_at|date:"d/m/Y H:i" }} · Recherche {% if answer.retrieval_mode == 'hybrid' %}hybride{% else %}lexicale{% endif %}</p></div></header>
+<article class="module-panel"><h2>{{ answer.question }}</h2><div class="module-prose">{{ answer.answer }}</div></article>
+<h2 class="module-heading">Sources transmises au modèle</h2>
+<p class="module-hint">Les identifiants [S1], [S2] correspondent à ces extraits. Vérifiez leur contenu avant de réutiliser la réponse : le modèle peut se tromper.</p>
+<div class="module-stack">{% for citation in answer.citations.all %}<article class="module-panel"><div class="module-header"><div><h3><span class="tag">S{{ citation.position }}</span> {{ citation.document.title }}</h3><p class="module-hint">Version {{ citation.source_version }} · Passage {{ citation.chunk_number }}</p></div><a href="{% url 'home' %}?document={{ citation.document_id }}#review">Ouvrir le document</a></div><div class="module-prose">{{ citation.excerpt }}</div></article>{% empty %}<p class="module-empty">Aucun extrait pertinent trouvé.</p>{% endfor %}</div>
+{% endblock %}

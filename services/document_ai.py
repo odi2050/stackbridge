@@ -48,17 +48,23 @@ def analyze(content, task, question, config):
     budget = max(200, tokens * 4 - len(SYSTEM) - len(question) - 1000)
     excerpt, scope = select_extract(content, question if task == "question" else "", budget)
     prompt = TASKS[task] + ("\nQuestion : " + question if task == "question" else "") + "\n\nExtraits :\n" + excerpt
+    return complete(config, SYSTEM, prompt, excerpt, task), scope
+
+
+def complete(config, system, prompt, excerpt, task):
+    if not config.get("ai_url") or not config.get("ai_model"):
+        raise ValueError("Modèle IA non configuré.")
     headers = {"Content-Type": "application/json"}
     if config.get("ai_api_key"):
         headers["Authorization"] = "Bearer " + config["ai_api_key"]
     if config.get("ai_custom_enabled"):
         endpoint = config["ai_endpoint"]
         url = endpoint if endpoint.startswith(("http://", "https://")) else config["ai_url"].rstrip("/") + "/" + endpoint.lstrip("/")
-        payload = ai._custom_payload(config["ai_request_json"], {"model": config["ai_model"], "system_prompt": SYSTEM, "prompt": prompt, "html": excerpt, "level": task})
+        payload = ai._custom_payload(config["ai_request_json"], {"model": config["ai_model"], "system_prompt": system, "prompt": prompt, "html": excerpt, "level": task})
         path = config["ai_response_path"]
     else:
         url = config["ai_url"].rstrip("/") + "/chat/completions"
-        payload = {"model": config["ai_model"], "stream": False, "temperature": 0.1, "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]}
+        payload = {"model": config["ai_model"], "stream": False, "temperature": 0.1, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
         path = "choices.0.message.content"
     response = ai.request("POST", url, headers=headers, json=payload, timeout=ai.AI_REQUEST_TIMEOUT)
     try:
@@ -66,6 +72,6 @@ def analyze(content, task, question, config):
         result = ai._response_value(response.json(), path).strip()
         if not result:
             raise ValueError("Réponse IA vide.")
-        return result[:40000], scope
+        return result[:40000]
     finally:
         response.close()
