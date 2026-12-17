@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}StackCollab — StackBridge{% endblock %}
+{% block content %}
+<header class="list-header"><div><h1>StackCollab</h1><p>Partagez vos documents avec des comptes existants et centralisez les commentaires de relecture.</p></div></header>
+<div class="table-wrap"><table class="data-table"><thead><tr><th>Document</th><th>Propriétaire</th><th>Accès</th><th>Action</th></tr></thead><tbody>
+{% for doc in docs %}<tr><td><strong>{{ doc.title }}</strong></td><td>{{ doc.owner.get_full_name|default:doc.owner.username }}</td><td>{% if doc.owner_id == request.user.pk %}Propriétaire{% else %}Partagé avec moi{% endif %}</td><td><a class="button-link secondary" href="{% url 'stackcollab_doc' doc.pk %}">Ouvrir la discussion</a></td></tr>{% empty %}<tr><td colspan="4">Aucun document disponible.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

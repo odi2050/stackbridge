@@ -14,3 +14,7 @@ certs/
 
 /data-django/
 /logs-django/
+.env.*
+!.env.example
+*.sqlite3*
+backup-*/

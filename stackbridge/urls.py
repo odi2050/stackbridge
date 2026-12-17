@@ -1,11 +1,18 @@
 from django.contrib import admin
 from django.urls import path
-from workspace import views
+from workspace import views, module_views
 
 urlpatterns = [
     path("", views.home, name="home"),
     path("documents/", views.documents, name="documents"),
     path("documents/<uuid:key>/delete", views.delete_document, name="delete_document"),
+    path("flow/", module_views.flow, name="stackflow"),
+    path("flow/<int:pk>/step", module_views.flow_step, name="stackflow_step"),
+    path("intelligence/", module_views.ai, name="stackai"),
+    path("collaboration/", module_views.collab, name="stackcollab"),
+    path("collaboration/<uuid:key>/", module_views.collab_doc, name="stackcollab_doc"),
+    path("learn/", module_views.learn, name="stacklearn"),
+    path("learn/<int:pk>/", module_views.course_detail, name="stacklearn_course"),
     path("history/", views.history, name="history"),
     path("auth/login", views.user_login, name="user_login"),
     path("auth/oidc/login", views.oidc_login, name="oidc_login"),

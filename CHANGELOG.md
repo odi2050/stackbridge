@@ -2,6 +2,16 @@
 
 Toutes les modifications importantes de StackBridge sont documentées ici. Le projet suit [Semantic Versioning](https://semver.org/lang/fr/) et le format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [2.0.0] - 2026-12-17
+
+- Migration de l'application vers Django 5.2 LTS : comptes, rôles, stockage persistant, OIDC et fallback local.
+- StackFlow : modèles d'étapes, exécutions, progression, journal et action de résumé IA.
+- StackAI : résumés, mots-clés et questions sur des extraits de documents, avec historique privé.
+- StackCollab : partage nominatif, accès de relecture, commentaires et résolution.
+- StackLearn : formations publiées par les administrateurs, QCM et scores individuels.
+- Modules activables par configuration, sans conteneurs supplémentaires ; images Docker multiarchitecture.
+- Le stockage de documents persistants et le changement de comptes imposent une sauvegarde et une procédure de migration (voir docs/DJANGO.md).
+
 ## [1.2.0] - 2026-12-03
 
 ### Ajouté

@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 ARG APP_VERSION=0.0.0-dev
 LABEL org.opencontainers.image.title="StackBridge" \
-      org.opencontainers.image.description="Document Import Studio for BookStack" \
+      org.opencontainers.image.description="Self-hosted modular document workspace for BookStack" \
       org.opencontainers.image.version="${APP_VERSION}"
 ENV STACKBRIDGE_VERSION="${APP_VERSION}" \
     AI_MAX_INPUT_TOKENS=3000 \

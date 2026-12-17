@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 APP_NAME="StackBridge"
-APP_DESCRIPTION="Document Import Studio for BookStack"
+APP_DESCRIPTION="Modular Document Workspace for BookStack"
 
 def get_version():
  configured=os.getenv("STACKBRIDGE_VERSION","").strip()

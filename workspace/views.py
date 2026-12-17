@@ -121,6 +121,7 @@ def user_login(request):
                 target = safe_next(request, request.session.pop("login_next", reverse("home")))
                 login(request, user)
                 request.session["local_fallback"] = bool(cfg.get("oidc_enabled"))
+                logger.info("Local authentication actor=%s fallback=%s", user.pk, request.session["local_fallback"])
                 cache.delete(rate_key)
                 return redirect(target)
             cache.set(rate_key, cache.get(rate_key, 0) + 1, 900)

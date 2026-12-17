@@ -1,29 +1,27 @@
-# StackBridge — branche expérimentale Django
+# StackBridge 2 — Exploitation Django
 
-Cette branche remplace le serveur Flask par Django 5.2 LTS (WSGI/Waitress), avec SQLite et WhiteNoise pour les ressources locales.
+La version 2 remplace le serveur Flask par Django 5.2 LTS (WSGI/Waitress), avec SQLite et WhiteNoise pour les ressources locales.
 Les modules `services/` restent réutilisés ; l'ancien app.py et l'ancienne interface sont conservés comme référence et ne sont pas démarrés par Docker.
 Aucun React, Redis, Celery, service Node ou CDN n'est nécessaire.
-L'interface reprend la page d'accueil Stitch fournie (indigo, zone de dépôt, navigation compacte, documents récents, thème sombre).
-Les autres écrans sont des créations adaptées aux services existants : les autres fichiers Stitch n'ont pas été fournis.
+L'interface comporte une navigation commune, des documents persistants, un thème sombre et les quatre outils complémentaires.
 
-## Démarrer à part de la production
+## Installation et migration
 
-```bash
-git clone --branch refactor/django https://github.com/odi2050/stackbridge.git stackbridge-django
-cd stackbridge-django
-cp .env.example .env
-# Dans .env, remplacer SECRET_KEY par une clé aléatoire (32 caractères ou plus)
-docker compose up -d --build
-docker compose exec stackbridge python manage.py createsuperuser
-```
+Voir le [README](../README.md) pour le compose de production (`odi2050/stackbridge:latest`) et le compose de développement.
 
-Ouvrir http://localhost:5051 (ou ajouter le nom/IP du serveur dans DJANGO_ALLOWED_HOSTS).
-Le conteneur utilise le port interne 5050, un port hôte différent, une image locale `stackbridge:django-dev`, et les volumes distincts data-django, logs-django.
-Pour tester sur un hôte déjà occupé, adapter le port hôte du compose. Ne pas réutiliser les volumes prod sans sauvegarde et copie.
-Lancer les migrations et collectstatic au démarrage (entrypoint).
-Créer les comptes et groupes dans /gestion/ avec le superutilisateur Django. Les administrateurs staff accèdent aux paramètres techniques ; les utilisateurs ordinaires ne peuvent ni les lire ni les modifier.
-Les anciens hash/mots de passe Flask ne deviennent pas des comptes Django : créer un premier superutilisateur.
-La configuration BookStack, OIDC et IA peut être reportée dans l'interface. Pour migrer settings.json déjà chiffré, conserver aussi la clé .settings.key (ou SETTINGS_ENCRYPTION_KEY identique), sur une **copie** de données.
+### Depuis Flask 1.2
+
+1. Arrêter l'ancien conteneur, sauvegarder .env et les répertoires data, logs et certs sur un stockage protégé. Conserver l'image 1.2.0 et le compose précédent pour un retour arrière.
+2. Préparer une **copie** de data pour déployer Django. Conserver settings.json, .settings.key ou SETTINGS_ENCRYPTION_KEY identique. Ne jamais régénérer la clé de chiffrement d'une configuration existante. Les comptes Flask, le cache temporaire et les sessions ne sont pas migrés automatiquement.
+3. Vérifier SECRET_KEY (32 caractères minimum), DJANGO_ALLOWED_HOSTS (inclure localhost et 127.0.0.1 pour la sonde), et la configuration TLS/proxy. Configurer STACKBRIDGE_DATA_PATH vers la copie des données et STACKBRIDGE_PORT vers le port voulu.
+4. Démarrer l'image et créer un premier superutilisateur : `docker compose exec stackbridge python manage.py createsuperuser`. Tester la configuration depuis l'administration et créer les comptes locaux nécessaires au fallback.
+5. Contrôler OIDC, l'import BookStack et la configuration IA. En cas de retour arrière, restaurer le compose, l'image 1.2.0 et la sauvegarde correspondante ; ne pas réutiliser une base migrée comme état de l'ancienne application.
+
+### Depuis la branche refactor/django déjà testée
+
+Arrêter le conteneur, sauvegarder tout data-django, logs-django et .env. Conserver les clés ; les migrations Django de version 2 sont additives. Dans le nouveau compose, définir `STACKBRIDGE_DATA_PATH=./data-django`, `STACKBRIDGE_LOG_PATH=./logs-django`, `STACKBRIDGE_PORT=5051` et `STACKBRIDGE_CONTAINER_NAME=stackbridge-django` pour retrouver exactement l'instance de test. Retirer les autorisations HTTP de test pour tout déploiement de production et configurer Keycloak en HTTPS.
+
+L'entrypoint applique les migrations et collectstatic ; ne pas lancer plusieurs conteneurs sur la même base SQLite. Les comptes staff accèdent aux paramètres techniques ; les autres comptes ne peuvent ni les lire ni les modifier.
 
 ## Fonctions
 
@@ -41,7 +39,7 @@ La configuration BookStack, OIDC et IA peut être reportée dans l'interface. Po
 
 Pour un proxy de confiance, activer TRUST_PROXY_HEADERS, SESSION_COOKIE_SECURE en HTTPS, renseigner DJANGO_ALLOWED_HOSTS et DJANGO_CSRF_TRUSTED_ORIGINS (ex. https://stackbridge.example).
 Pour un sous-chemin définir STACKBRIDGE_URL_PREFIX=/import-document et faire retirer ce préfixe par le proxy avant transmission. Le proxy doit fixer les en-têtes Host/Proto et rejeter les valeurs fournies par les clients. Tester le callback OIDC avec l'URL externe exacte.
-Empaqueter l'image Docker dans un environnement connecté puis exporter `docker save stackbridge:django-dev -o stackbridge-django.tar` et charger par `docker load -i stackbridge-django.tar`.
+Empaqueter l'image Docker dans un environnement connecté puis exporter `docker save odi2050/stackbridge:latest -o stackbridge-django.tar` et charger par `docker load -i stackbridge-django.tar`.
 Les scripts, styles et polices système sont locaux ; aucun CDN. Les API BookStack, IA et OIDC doivent rester joignables dans le réseau interne.
 
 ## Conservation des données
@@ -64,4 +62,4 @@ DJANGO_DEBUG=true python manage.py test workspace
 
 L'OCR et les appels IA restent synchrones côté serveur (pas de file de tâches distribuée) : tester les gros documents et les usages simultanés avant mise en production. Configurer les délais du reverse proxy ; SQLite convient au premier déploiement, évaluer PostgreSQL si la charge l'exige.
 Les droits Django ne remplacent pas les permissions BookStack : utiliser des tokens personnels quand la traçabilité individuelle est nécessaire.
-Cette branche est expérimentale. Le contrôle automatisé n'est pas une qualification en production ; tester une vraie instance BookStack, le fournisseur IA, Keycloak, l'import de dossier, les certificats et le reverse proxy. L'interface utilise des templates Django et du JavaScript existant ; HTMX n'est pas ajouté faute de bénéfice immédiat sur ce parcours.
+Le contrôle automatisé n'est pas une qualification complète sur une infrastructure ; tester une vraie instance BookStack, le fournisseur IA, Keycloak, l'import de dossier, les certificats et le reverse proxy. L'interface utilise des templates Django et du JavaScript existant ; HTMX n'est pas ajouté faute de bénéfice immédiat sur ce parcours.

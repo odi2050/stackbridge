@@ -77,3 +77,5 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 8 * 1024 * 1024
 DATA_UPLOAD_MAX_NUMBER_FILES = 2000
 FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 CSRF_FAILURE_VIEW = "workspace.views.csrf_failure"
+
+STACKBRIDGE_MODULES = frozenset(x.strip().lower() for x in os.getenv("STACKBRIDGE_MODULES", "flow,ai,collab,learn").split(",") if x.strip())

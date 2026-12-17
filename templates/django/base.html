@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="{% static 'workflow.css' %}">
 <link rel="stylesheet" href="{% static 'notifications.css' %}">
 <link rel="stylesheet" href="{% static 'stitch.css' %}">
+<link rel="stylesheet" href="{% static 'modules.css' %}">
 {% block head %}{% endblock %}
 <script src="{% static 'stitch.js' %}" defer></script>
 </head><body>
@@ -19,6 +20,11 @@
     <a class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'home' %}"><span class="nav-icon">⇧</span><span class="sidebar-label">Nouvel import</span></a>
     <a class="{% if request.resolver_match.url_name == 'documents' %}active{% endif %}" href="{% url 'documents' %}"><span class="nav-icon">▤</span><span class="sidebar-label">Mes documents</span></a>
     <a class="{% if request.resolver_match.url_name == 'history' %}active{% endif %}" href="{% url 'history' %}"><span class="nav-icon">◷</span><span class="sidebar-label">Historique des imports</span></a>
+    {% if enabled_modules %}<span class="nav-group sidebar-label">Outils</span>{% endif %}
+    {% if 'flow' in enabled_modules %}<a href="{% url 'stackflow' %}" class="{% if request.resolver_match.url_name == 'stackflow' %}active{% endif %}"><span class="nav-icon">⇄</span><span class="sidebar-label">StackFlow</span></a>{% endif %}
+    {% if 'ai' in enabled_modules %}<a href="{% url 'stackai' %}" class="{% if request.resolver_match.url_name == 'stackai' %}active{% endif %}"><span class="nav-icon">✳</span><span class="sidebar-label">StackAI</span></a>{% endif %}
+    {% if 'collab' in enabled_modules %}<a href="{% url 'stackcollab' %}" class="{% if 'stackcollab' in request.resolver_match.url_name %}active{% endif %}"><span class="nav-icon">☷</span><span class="sidebar-label">StackCollab</span></a>{% endif %}
+    {% if 'learn' in enabled_modules %}<a href="{% url 'stacklearn' %}" class="{% if 'stacklearn' in request.resolver_match.url_name %}active{% endif %}"><span class="nav-icon">▱</span><span class="sidebar-label">StackLearn</span></a>{% endif %}
     {% if request.user.is_staff %}<a class="{% if request.resolver_match.url_name == 'admin' %}active{% endif %}" href="{% url 'admin' %}"><span class="nav-icon">⚙</span><span class="sidebar-label">Paramètres</span></a><a href="{% url 'admin:index' %}"><span class="nav-icon">♙</span><span class="sidebar-label">Comptes et droits</span></a>{% endif %}
   </nav>
   <div class="sidebar-footer">
@@ -28,7 +34,7 @@
     <small class="sidebar-label">v{{ app_version }} · Django</small>
   </div>
 </aside>
-<main class="stitch-main {% block main_class %}{% endblock %}">{% block content %}{% endblock %}</main>
+<main class="stitch-main {% block main_class %}{% endblock %}">{% if messages %}{% for message in messages %}<div class="module-message {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}{% endif %}{% block content %}{% endblock %}</main>
 </div>
 {% block scripts %}{% endblock %}
 </body></html>

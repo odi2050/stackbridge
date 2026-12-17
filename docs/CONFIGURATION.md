@@ -51,7 +51,7 @@ Les identifiants personnels saisis dans l'importateur ne remplacent pas la confi
 
 ## 4. OIDC / Keycloak
 
-OIDC est facultatif. Sans OIDC, StackBridge fonctionne comme auparavant.
+OIDC est facultatif. Sans OIDC, les comptes Django locaux sont utilisés.
 
 Dans **Administration > Authentification OIDC / Keycloak** :
 
@@ -105,13 +105,16 @@ StackBridge peut être publié sous un préfixe d'URL, par exemple :
 https://bookstack.exemple.fr/import-document/
 ```
 
-Le reverse proxy retire le préfixe avant d'envoyer la requête au conteneur puis indique à StackBridge son URL publique avec `X-Forwarded-Prefix`.
+Le reverse proxy retire le préfixe avant d'envoyer la requête au conteneur et le préfixe public est configuré explicitement dans STACKBRIDGE_URL_PREFIX.
 
 Dans `.env`, activez la confiance envers les en-têtes du reverse proxy :
 
 ```env
 SESSION_COOKIE_SECURE=true
 TRUST_PROXY_HEADERS=true
+STACKBRIDGE_URL_PREFIX=/import-document
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,bookstack.exemple.fr
+DJANGO_CSRF_TRUSTED_ORIGINS=https://bookstack.exemple.fr
 ```
 
 `TRUST_PROXY_HEADERS=true` ne doit être utilisé que si StackBridge reçoit les requêtes depuis un reverse proxy de confiance. Si le port `5050` reste exposé sur le réseau, protégez-le avec un pare-feu ou limitez son écoute au proxy.
@@ -132,11 +135,11 @@ ProxyPassReverse /import-document/ http://127.0.0.1:5050/
 
 <Location /import-document/>
     RequestHeader set X-Forwarded-Proto "https"
-    RequestHeader set X-Forwarded-Prefix "/import-document"
+    RequestHeader set X-Forwarded-Host "bookstack.exemple.fr"
 </Location>
 ```
 
-Apache ajoute normalement les en-têtes `X-Forwarded-For` et `X-Forwarded-Host` en mode reverse proxy. `X-Forwarded-Proto` et `X-Forwarded-Prefix` sont définis explicitement ici.
+Apache ajoute normalement les en-têtes `X-Forwarded-For` et `X-Forwarded-Host` en mode reverse proxy. `X-Forwarded-Proto` et `X-Forwarded-Host` sont définis explicitement ici ; ne faites pas confiance aux valeurs du client.
 
 Si le même VirtualHost contient d'autres règles `ProxyPass`, placez la règle la plus spécifique `/import-document/` avant une éventuelle règle générique `/`.
 
@@ -187,7 +190,7 @@ Le dossier `certs/` est exclu de Git et du contexte de build Docker afin d'évit
 
 L'option **fallback local** évite de bloquer l'accès à StackBridge si Keycloak/OIDC est indisponible ou mal configuré.
 
-L'option est désactivée par défaut. Lorsqu'elle est activée, la page de connexion propose **Continuer en mode local** uniquement après un échec OIDC constaté par StackBridge. L'accès reste disponible pendant la fenêtre définie par `OIDC_FALLBACK_WINDOW_SECONDS` (600 secondes par défaut), puis expire. StackBridge crée une session locale de secours et journalise son utilisation.
+L'option est désactivée par défaut. Lorsqu'elle est activée, la connexion locale d'un compte ordinaire n'est autorisée qu'après un échec OIDC constaté par StackBridge. Les comptes staff locaux gardent un accès de secours. L'autorisation de se connecter en secours reste disponible pendant la fenêtre définie par `OIDC_FALLBACK_WINDOW_SECONDS` (600 secondes par défaut), puis expire. StackBridge crée une session locale de secours et journalise son utilisation.
 
 Recommandation : tester OIDC depuis l'administration avant son activation et laisser le fallback désactivé dans les environnements exigeant une authentification centralisée stricte.
 
@@ -235,7 +238,7 @@ Conservez impérativement :
 
 - `.env` ;
 - `data/settings.json` ;
-- `data/admin_auth.json` ;
+- `data/stackbridge.sqlite3` (base des comptes, documents et modules ; copie à froid) ;
 - `data/.settings.key` si `SETTINGS_ENCRYPTION_KEY` n'est pas fourni par l'environnement.
 
 Avec HTTPS, définissez :
@@ -246,10 +249,14 @@ SESSION_COOKIE_SECURE=true
 
 N'activez `TRUST_PROXY_HEADERS=true` que lorsque les connexions directes au backend sont contrôlées et que les en-têtes `X-Forwarded-*` proviennent du reverse proxy attendu.
 
-Les aperçus sont conservés uniquement en mémoire et liés à la session navigateur qui les a créés. Ils expirent après `TEMP_TTL_MINUTES` et le cache est plafonné par `CACHE_MAX_ITEMS`. La déconnexion supprime les aperçus de la session.
+Les documents, aperçus et analyses persistent dans SQLite et sont isolés par compte. La suppression d'un document retire les données associées, hors historique de publication. Voir [la procédure de rétention](DJANGO.md).
 
 ## 12. Diagnostic
 
 Administration permet d'activer la journalisation détaillée et de consulter/télécharger les dernières lignes de `logs/app.log`.
 
 Les logs permettent notamment de suivre les conversions, OCR, appels IA, connexions OIDC, utilisation du fallback et imports. Les secrets ne doivent pas être journalisés.
+
+## Modules complémentaires
+
+Voir [le guide des modules](MODULES.md) pour StackFlow, StackAI, StackCollab et StackLearn.

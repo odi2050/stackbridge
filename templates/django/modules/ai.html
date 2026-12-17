@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}StackAI — StackBridge{% endblock %}
+{% block content %}
+<header class="list-header"><div><h1>StackAI</h1><p>Résumez, indexez et interrogez le texte de vos documents.</p></div>{% if ai_configured %}<span class="tag success">IA configurée</span>{% else %}<span class="tag pending">IA non configurée</span>{% endif %}</header>
+<article class="module-panel">
+  <h2>Nouvelle analyse</h2>
+  <p class="module-hint">Seuls les extraits textuels du document sélectionné sont transmis au modèle configuré. Les résultats peuvent être incomplets : vérifiez la portée et la source.</p>
+  <form class="module-form" method="post">{% csrf_token %}{{ form.as_p }}<button class="primary" {% if not ai_configured %}disabled{% endif %}>Lancer l'analyse</button></form>
+</article>
+<h2 class="module-heading">Mes analyses</h2>
+<div class="module-stack">{% for item in results %}<article class="module-panel" id="analysis-{{ item.pk }}"><div class="module-header"><div><h3>{{ item.get_task_display }} — {{ item.document.title }}</h3><p class="module-hint">{{ item.created_at|date:"d/m/Y H:i" }} · Version {{ item.source_version }} · {{ item.scope }}</p></div><a href="{% url 'home' %}?document={{ item.document_id }}#review">Source</a></div>{% if item.question %}<p><strong>Question :</strong> {{ item.question }}</p>{% endif %}<div class="module-prose">{{ item.result }}</div></article>{% empty %}<p class="module-empty">Aucune analyse enregistrée.</p>{% endfor %}</div>
+{% endblock %}

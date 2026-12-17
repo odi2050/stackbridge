@@ -79,3 +79,20 @@ class WorkspaceTests(TestCase):
         self.assertIn("OK", doc.original_html)
         self.assertNotIn("evil", doc.original_html)
         self.assertNotIn("<svg", doc.original_html)
+
+    def test_oidc_local_fallback_window(self):
+        import time
+        self.config.update({"oidc_enabled": True, "oidc_local_fallback": True})
+        self.client.logout()
+        valid = {"username": "alice", "password": "some-long-password-123"}
+        self.assertEqual(self.client.post(reverse("user_login"), valid).status_code, 200)
+        with patch("workspace.views.oidc_discovery", side_effect=RuntimeError("Keycloak offline")):
+            self.assertEqual(self.client.get(reverse("oidc_login")).status_code, 302)
+        self.assertEqual(self.client.post(reverse("user_login"), valid).status_code, 302)
+        self.assertTrue(self.client.session["local_fallback"])
+        self.client.logout()
+        session = self.client.session
+        session["oidc_failure_at"] = time.time() - 700
+        session.save()
+        self.assertEqual(self.client.post(reverse("user_login"), valid).status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}StackLearn — StackBridge{% endblock %}
+{% block content %}
+<header class="list-header"><div><h1>StackLearn</h1><p>Consultez les formations internes et vérifiez vos acquis avec des QCM.</p></div></header>
+{% if request.user.is_staff %}
+<details class="module-panel" {% if form.errors %}open{% endif %}><summary><strong>Créer une formation</strong></summary><p class="module-hint">Une question par ligne : question | option A | option B | option C | option D | numéro de la bonne réponse (1-4). La formation reste privée jusqu'à sa publication explicite.</p><form method="post" class="module-form">{% csrf_token %}{{ form.as_p }}<button class="primary">Enregistrer comme brouillon</button></form></details>
+{% endif %}
+<h2 class="module-heading">Catalogue</h2>
+<div class="module-grid">{% for course in courses %}<article class="module-panel"><div class="module-header"><h3>{{ course.title }}</h3>{% if not course.published %}<span class="tag pending">Brouillon</span>{% endif %}</div><p>{{ course.lesson|truncatechars:180 }}</p><p class="module-hint">{{ course.questions|length }} questions</p><a class="button-link secondary" href="{% url 'stacklearn_course' course.pk %}">Ouvrir la formation</a></article>{% empty %}<p class="module-empty">Aucune formation.</p>{% endfor %}</div>
+<h2 class="module-heading">Mes derniers résultats</h2>
+<div class="table-wrap"><table class="data-table"><thead><tr><th>Formation</th><th>Score</th><th>Date</th></tr></thead><tbody>{% for attempt in attempts %}<tr><td>{{ attempt.course.title }}</td><td>{{ attempt.score }}/{{ attempt.total }}</td><td>{{ attempt.created_at|date:"d/m/Y H:i" }}</td></tr>{% empty %}<tr><td colspan="3">Aucun résultat.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

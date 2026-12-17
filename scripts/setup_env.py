@@ -1,31 +1,31 @@
+"""Generate a fresh Django configuration. Never replace an existing deployment's keys."""
 import argparse
-import getpass
+import os
 import secrets
 from pathlib import Path
 from cryptography.fernet import Fernet
-from werkzeug.security import generate_password_hash
 
-parser=argparse.ArgumentParser(description="Génère la configuration initiale sécurisée de StackBridge")
-parser.add_argument("--output",default=".env",help="Fichier .env à créer")
-parser.add_argument("--force",action="store_true",help="Remplacer un fichier existant")
-args=parser.parse_args();output=Path(args.output)
-if output.exists() and not args.force:raise SystemExit(f"{output} existe déjà. Utilisez --force pour le remplacer.")
-password=getpass.getpass("Nouveau mot de passe administrateur (12 caractères minimum) : ")
-confirmation=getpass.getpass("Confirmez le mot de passe : ")
-if password!=confirmation:raise SystemExit("Les mots de passe ne correspondent pas.")
-if len(password)<12:raise SystemExit("Le mot de passe doit contenir au moins 12 caractères.")
-content=f"""# Laissez APP_VERSION sur latest pour toujours utiliser l'image Docker la plus récente.
-# Remplacez uniquement par une version précise si vous souhaitez volontairement figer StackBridge.
+parser = argparse.ArgumentParser(description="Crée une configuration StackBridge Django.")
+parser.add_argument("--output", default=".env", help="Fichier .env à créer")
+args = parser.parse_args()
+output = Path(args.output)
+content = f"""# StackBridge 2 — conservez ce fichier et ses clés.
 APP_VERSION=latest
-ADMIN_PASSWORD_HASH='{generate_password_hash(password,method='scrypt')}'
 SECRET_KEY={secrets.token_hex(32)}
 SETTINGS_ENCRYPTION_KEY={Fernet.generate_key().decode()}
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+DJANGO_CSRF_TRUSTED_ORIGINS=
 SESSION_COOKIE_SECURE=false
-SESSION_COOKIE_NAME=stackbridge_session
 TRUST_PROXY_HEADERS=false
-TEMP_TTL_MINUTES=120
-CACHE_MAX_ITEMS=200
+STACKBRIDGE_URL_PREFIX=
+STACKBRIDGE_MODULES=flow,ai,collab,learn
 OIDC_FALLBACK_WINDOW_SECONDS=600
 """
-output.parent.mkdir(parents=True,exist_ok=True);output.write_text(content,encoding="utf-8")
-print(f"Configuration créée dans {output}. Protégez ce fichier et ne le publiez jamais.")
+output.parent.mkdir(parents=True, exist_ok=True)
+try:
+    fd = os.open(output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+except FileExistsError:
+    raise SystemExit(f"{output} existe déjà. Conservez ses clés et modifiez-le manuellement.")
+with os.fdopen(fd, "w", encoding="utf-8") as file:
+    file.write(content)
+print(f"Configuration créée dans {output}. Ajoutez vos hôtes et créez un superutilisateur Django après le démarrage.")

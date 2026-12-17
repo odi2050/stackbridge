@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.title }} — StackCollab{% endblock %}
+{% block content %}
+<a href="{% url 'stackcollab' %}">← Collaboration</a>
+<header class="list-header"><div><h1>{{ doc.title }}</h1><p>Discussion de relecture · {{ doc.owner.get_full_name|default:doc.owner.username }}</p></div>{% if is_owner %}<a class="button-link secondary" href="{% url 'home' %}?document={{ doc.id }}#review">Modifier dans StackBridge</a>{% endif %}</header>
+<div class="module-grid">
+<article class="module-panel"><h2>Aperçu texte</h2><p class="module-hint">Version sélectionnée, limitée aux 30 000 premiers caractères.</p><div class="module-prose module-preview">{{ preview }}</div></article>
+<article class="module-panel"><h2>Participants</h2>
+{% if is_owner %}
+<p class="module-hint">Le partage permet uniquement la lecture du document et la participation à cette discussion.</p>
+<form class="module-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="share"><label for="recipient">Identifiant ou e-mail exact</label><input id="recipient" name="recipient" required maxlength="254"><button class="primary">Partager</button></form>
+{% for share in shares %}<div class="module-list-line"><span>{{ share.recipient.get_full_name|default:share.recipient.username }}</span><form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="share" value="{{ share.id }}"><button class="secondary">Retirer</button></form></div>{% empty %}<p class="module-hint">Aucun partage actif.</p>{% endfor %}
+{% else %}<p>Vous disposez d'un accès de relecture accordé par le propriétaire.</p>{% endif %}
+</article></div>
+<h2 class="module-heading">Commentaires</h2>
+<article class="module-panel"><form method="post" class="module-form">{% csrf_token %}<input type="hidden" name="action" value="comment"><label for="comment-text">Votre commentaire</label><textarea rows="3" name="text" id="comment-text" required maxlength="4000"></textarea><button class="primary">Ajouter</button></form></article>
+<div class="module-stack">{% for comment in comments %}<article class="module-panel"><div class="module-header"><div><strong>{{ comment.author.get_full_name|default:comment.author.username }}</strong><p class="module-hint">{{ comment.created_at|date:"d/m/Y H:i" }}</p></div>{% if comment.resolved %}<span class="tag success">Résolu</span>{% elif is_owner %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="resolve"><input type="hidden" name="comment" value="{{ comment.pk }}"><button class="secondary">Résoudre</button></form>{% endif %}</div><div class="module-prose">{{ comment.text }}</div></article>{% empty %}<p class="module-empty">Aucun commentaire.</p>{% endfor %}</div>
+{% endblock %}

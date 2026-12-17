@@ -12,3 +12,7 @@ staticfiles
 
 data-django
 logs-django
+.env.*
+.pytest_cache
+*.sqlite3*
+backup-*
