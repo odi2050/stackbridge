@@ -1,3 +1,5 @@
+> **Branche expérimentale Django** — consulter [le guide de démarrage et les différences](docs/DJANGO.md) avant de déployer. Les anciennes instructions Flask ci-dessous restent une référence pour la branche main.
+
 # StackBridge — BookStack Document Importer
 
 **StackBridge est un importateur de documents open-source et auto-hébergé pour BookStack. Il convertit et importe DOCX/Word, PDF, Markdown, HTML et TXT avec OCR, prévisualisation, structure dossiers → chapitres et amélioration IA optionnelle.**

@@ -1,0 +1,86 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Importer un document — StackBridge{% endblock %}
+{% block main_class %}import-main{% endblock %}
+{% block content %}
+<div class="import-home">
+  <header><h1>Importer un document</h1></header>
+  <section id="documents" class="stitch-drop-section" aria-label="Importation de fichiers">
+    <div id="drop-zone" class="stitch-drop" tabindex="0">
+      <span class="drop-icon" id="upload-icon">▤</span>
+      <h2 id="upload-title">Déposez vos fichiers ici</h2>
+      <p id="upload-subtitle">Formats acceptés : DOCX, PDF, Markdown, HTML, TXT, images et ZIP</p>
+      <input id="files" type="file" multiple accept=".docx,.pdf,.md,.markdown,.html,.htm,.txt,.zip,.png,.jpg,.jpeg,.webp" hidden>
+      <input id="folder-files" type="file" webkitdirectory multiple hidden>
+      <div class="drop-buttons"><button id="browse-files" class="primary" type="button">Parcourir les fichiers</button><button id="browse-folder" class="secondary" type="button">Importer un dossier</button></div>
+    </div>
+    <div id="file-summary" class="file-selection-status" hidden><span id="file-status-icon">○</span><div><strong id="file-status-title">Aucun document sélectionné</strong><span id="file-status-detail"></span></div></div>
+    <div id="import-options" hidden><div class="grid compact"><label class="toggle"><input id="structure" type="checkbox"><span></span><div><strong>Créer les chapitres</strong><small>Reproduire l’arborescence des dossiers</small></div></label><div><label for="mode">Nom des chapitres</label><select id="mode"><option value="full">Arborescence complète</option><option value="last">Dernier dossier</option></select></div></div><button id="analyze" class="primary" type="button">Analyser et convertir</button></div>
+  </section>
+  <section class="recent-documents" id="recent-documents">
+    <div class="recent-header"><h2>Documents récents</h2><a href="{% url 'documents' %}">Tout voir</a></div>
+    <div class="recent-list">{% for doc in recent %}<a href="{% url 'home' %}?document={{ doc.id }}#review"><span class="doc-symbol">▤</span><span class="doc-name">{{ doc.source_name }}</span><small>{{ doc.size_bytes|filesizeformat }}</small><span class="tag">Reprendre</span></a>{% empty %}<p>Aucun document pour le moment.</p>{% endfor %}</div>
+  </section>
+</div>
+<div id="workspace-flow" hidden>
+  <header class="page-head"><div><h1>Espace de travail</h1><p>Contrôlez les documents, choisissez une version et publiez-les dans BookStack.</p></div><span id="status" class="status-pill">Hors connexion</span></header>
+      <section id="review" class="workflow-section">
+        <div class="section-title"><div><span class="section-number">03</span><h2>Prévisualisation et amélioration IA</h2><p>Contrôlez chaque document, améliorez-le et choisissez la version à publier.</p></div><span id="doc-count" class="badge">0 document</span></div>
+        <div class="ai-workspace">
+          <label class="toggle"><input id="aion" type="checkbox"><span></span><div><strong>Activer les actions IA</strong><small>Affiche le bouton d’amélioration pour chaque document.</small></div></label>
+          <div><label for="level">Niveau de transformation</label><select id="level"><option value="light">Nettoyage léger</option><option value="structure" selected>Restructuration</option><option value="enrich">Enrichissement prudent</option></select></div>
+          <div class="ai-availability"><span id="ai-state" class="badge">Vérification…</span></div>
+        </div>
+        <div class="preview-actions">
+          <div><strong>Actions groupées</strong><small>Générez une version IA pour tous les documents ou appliquez une version commune.</small></div>
+          <button id="ai-all" class="primary" disabled>✨ Améliorer tous les documents</button>
+          <label class="bulk-version"><span>Version pour tous</span><select id="version-all"><option value="original">Originale</option><option value="ai">Version IA</option></select></label>
+        </div>
+        <div id="items" class="items"><div class="empty"><span>▤</span><strong>Aucun document analysé</strong><small>Choisissez des fichiers à l’étape 2 pour commencer.</small></div></div>
+      </section>
+
+      <section id="destination" class="workflow-section">
+        <div class="section-title"><div><span class="section-number">01</span><h2>Destination</h2><p>Par défaut, StackBridge utilise la connexion BookStack configurée par l’administrateur.</p></div><span id="bookstack-state" class="badge">Vérification…</span></div>
+        <div class="user-auth-box">
+          <label class="toggle"><input id="personal-auth" type="checkbox"><span></span><div><strong>Utiliser mon token API BookStack personnel</strong><small>Optionnel — permet d’attribuer l’import à votre compte BookStack.</small></div></label>
+          <div id="personal-auth-fields" class="personal-auth-fields" hidden>
+            <div class="grid"><div><label for="user-token-id">Token ID</label><input id="user-token-id" type="text" autocomplete="off"></div><div><label for="user-token-secret">Token Secret</label><input id="user-token-secret" type="password" autocomplete="off"></div></div>
+            <div class="credential-note">🔒 Ces identifiants sont utilisés uniquement pendant les requêtes BookStack de cette page.</div>
+          </div>
+          <details class="token-help"><summary>Comment créer mon token API dans BookStack ?</summary><div class="token-help-content"><ol><li>Ouvrez votre profil BookStack puis <b>Mon compte</b>.</li><li>Dans <b>Accès et sécurité</b>, créez un token API nommé par exemple <b>StackBridge</b>.</li><li>Copiez immédiatement le Token ID et le Token Secret.</li></ol><p class="help-warning">Votre rôle BookStack doit disposer de la permission <b>Access System API</b>.</p></div></details>
+        </div>
+        <div class="input-action"><select id="book"><option value="">Choisissez d’abord une connexion</option></select><button id="connect">Charger les livres</button></div>
+      </section>
+
+      <section id="publish" class="import-card workflow-section">
+        <div><span class="section-number">04</span><h2>Prêt à publier ?</h2><p>Seuls les documents cochés et la version choisie seront créés dans BookStack.</p></div>
+        <button id="import" class="primary">Importer les pages sélectionnées</button>
+        <div id="result"></div>
+      </section>
+</div>
+  <div id="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+    <div class="modalbox modalbox-wide">
+      <div class="bar">
+        <h2 id="mtitle"></h2>
+        <div class="modal-actions"><a id="download-version" class="button-link secondary" href="#" hidden>⇩ Télécharger la version IA</a><button id="close" type="button" aria-label="Fermer">✕</button></div>
+      </div>
+      <div class="modal-layout">
+        <div class="preview-pane">
+          <div class="tabs"><button data-v="original">Original</button><button data-v="ai">✨ Version IA</button></div>
+          <article id="preview"></article>
+        </div>
+        <div class="revision-panel">
+          <div><span class="eyebrow">RÉVISION IA</span><h3>Demander une modification</h3><p>Décrivez les changements souhaités. L’IA repartira de la dernière version améliorée.</p></div>
+          <div id="revision-chat" class="revision-chat" aria-live="polite"><div class="chat-empty">Aucun commentaire envoyé.</div></div>
+          <label for="revision-comments">Vos commentaires</label>
+          <textarea id="revision-comments" rows="5" maxlength="4000" placeholder="Ex. Conserve le tableau, raccourcis l’introduction et transforme la procédure en étapes numérotées."></textarea>
+          <button id="revise-ai" class="primary" type="button">Renvoyer à l’IA pour modification</button>
+          <small>Les faits, commandes, adresses et valeurs techniques doivent rester inchangés.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="progress" class="progress-overlay" hidden><div class="progress-card"><div class="spinner"></div><strong id="progress-label">Traitement en cours…</strong><small id="progress-detail">Veuillez patienter</small><div class="progress-track"><div id="progress-bar"></div></div><span id="progress-value">0 %</span></div></div>
+  <div id="notifications" class="notifications" aria-live="polite" aria-atomic="true"></div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'django-workspace.js' %}"></script>{% endblock %}

@@ -1,10 +1,11 @@
-import base64,html,re
+import base64,html,re,io
+from PIL import Image,ImageOps
 from collections import Counter
 from pathlib import Path
 import mammoth,pymupdf,markdown
 from .ocr import image_to_text
 from .runtime import detail
-SUPPORTED={".docx",".pdf",".md",".markdown",".html",".htm",".txt"}
+SUPPORTED={".docx",".pdf",".md",".markdown",".html",".htm",".txt",".png",".jpg",".jpeg",".webp"}
 
 
 def docx(p):
@@ -186,6 +187,13 @@ def convert(p,lang):
  e=Path(p).suffix.lower();detail("Converter dispatch extension=%s",e)
  if e==".docx":return docx(p)
  if e==".pdf":return pdf(p,lang)
+ if e in (".png",".jpg",".jpeg",".webp"):
+  with Image.open(p) as source:
+   if source.width*source.height>30_000_000:raise ValueError("Image trop volumineuse")
+   image=ImageOps.exif_transpose(source).convert("RGB")
+   output=io.BytesIO();image.save(output,format="PNG");raw=output.getvalue()
+  text,error=image_to_text(raw,lang)
+  return "".join(_scan_html(raw,text,error,1)),{"images":1,"ocr":bool(text.strip()),"ocr_pages":int(bool(text.strip())),"warnings":[error] if error else []}
  t=Path(p).read_text(encoding="utf8",errors="replace")
  if e in (".md",".markdown"):return markdown.markdown(t,extensions=["tables","fenced_code"]),{"images":0,"ocr":False,"warnings":[]}
  if e in (".html",".htm"):return t,{"images":0,"ocr":False,"warnings":[]}

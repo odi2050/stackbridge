@@ -8,3 +8,9 @@ data/.settings.key
 *.log
 logs/
 certs/
+
+/data/*.sqlite3*
+/staticfiles/
+
+/data-django/
+/logs-django/

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Historique — StackBridge{% endblock %}
+{% block content %}
+<header class="list-header"><div><h1>Historique des imports</h1><p>Retrouvez les résultats de publication dans BookStack.</p></div></header>
+<form class="filter-form" method="get"><label for="status">Statut</label><select id="status" name="status"><option value="">Tous</option><option value="success" {% if status == 'success' %}selected{% endif %}>Publié</option><option value="failed" {% if status == 'failed' %}selected{% endif %}>Échec</option><option value="pending" {% if status == 'pending' %}selected{% endif %}>En cours / à vérifier</option></select><button class="secondary">Filtrer</button></form>
+<div class="table-wrap"><table class="data-table"><thead><tr><th>Document</th><th>Livre</th><th>Page BookStack</th><th>Version</th><th>Date</th><th>Statut</th></tr></thead><tbody>{% for event in page %}<tr><td>{{ event.title }}</td><td>{{ event.book_id }}</td><td>{{ event.page_id|default:"—" }}</td><td>{{ event.version }}</td><td>{{ event.created_at|date:"d/m/Y H:i" }}</td><td><span class="tag {{ event.status }}">{{ event.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="6">Aucun import pour le moment.</td></tr>{% endfor %}</tbody></table></div>
+{% include "pagination.html" %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Mes documents — StackBridge{% endblock %}
+{% block content %}
+<header class="list-header"><div><h1>Mes documents</h1><p>Reprenez vos documents convertis, même après une déconnexion.</p></div><a class="primary button-link" href="{% url 'home' %}">Nouvel import</a></header>
+<form class="filter-form" method="get"><input name="q" value="{{ query }}" placeholder="Rechercher un document" aria-label="Rechercher"><button class="secondary">Rechercher</button></form>
+<div class="table-wrap"><table class="data-table"><thead><tr><th>Document</th><th>Taille</th><th>Version</th><th>Modifié</th><th>Actions</th></tr></thead><tbody>
+{% for doc in page %}<tr><td><strong>{{ doc.title }}</strong><small>{{ doc.source_name }}</small></td><td>{{ doc.size_bytes|filesizeformat }}</td><td>{% if doc.preferred_version == 'ai' %}<span class="tag">IA</span>{% else %}Originale{% endif %}</td><td>{{ doc.updated_at|date:"d/m/Y H:i" }}</td><td><div class="table-actions"><a class="button-link secondary" href="{% url 'home' %}?document={{ doc.id }}#review">Reprendre</a><a href="{% url 'home' %}api/download/{{ doc.id }}?version=original">HTML</a><form method="post" action="{% url 'delete_document' doc.id %}" data-confirm="Supprimer définitivement le document ? L'historique sera conservé.">{% csrf_token %}<button class="danger" type="submit">Supprimer</button></form></div></td></tr>{% empty %}<tr><td colspan="5">Aucun document trouvé.</td></tr>{% endfor %}
+</tbody></table></div>
+{% include "pagination.html" %}
+{% endblock %}

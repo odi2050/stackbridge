@@ -8,4 +8,6 @@ if [ -d "$CUSTOM_CA_DIR" ] && find "$CUSTOM_CA_DIR" -type f -name '*.crt' -print
     update-ca-certificates >/dev/null
 fi
 
+python /app/manage.py migrate --noinput
+python /app/manage.py collectstatic --noinput
 exec "$@"

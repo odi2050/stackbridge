@@ -1,9 +1,10 @@
 services:
   stackbridge:
-    image: "odi2050/stackbridge:${APP_VERSION:-latest}"
-    container_name: stackbridge
+    build: .
+    image: "stackbridge:django-dev"
+    container_name: stackbridge-django
     ports:
-      - "5050:5050"
+      - "5051:5050"
     environment:
       OCR_LANG: "fra+eng"
       MAX_UPLOAD_MB: "500"
@@ -15,14 +16,16 @@ services:
       CACHE_MAX_ITEMS: "${CACHE_MAX_ITEMS:-200}"
       OIDC_FALLBACK_WINDOW_SECONDS: "${OIDC_FALLBACK_WINDOW_SECONDS:-600}"
       STACKBRIDGE_VERSION: "${APP_VERSION:-latest}"
-      ADMIN_PASSWORD_HASH: "${ADMIN_PASSWORD_HASH:?Définissez ADMIN_PASSWORD_HASH dans le fichier .env}"
       SECRET_KEY: "${SECRET_KEY:?Définissez SECRET_KEY dans le fichier .env}"
       SETTINGS_ENCRYPTION_KEY: "${SETTINGS_ENCRYPTION_KEY:-}"
       SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-false}"
-      SESSION_COOKIE_NAME: "${SESSION_COOKIE_NAME:-stackbridge_session}"
+      SESSION_COOKIE_NAME: "${SESSION_COOKIE_NAME:-stackbridge_django_session}"
       TRUST_PROXY_HEADERS: "${TRUST_PROXY_HEADERS:-false}"
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}"
+      DJANGO_CSRF_TRUSTED_ORIGINS: "${DJANGO_CSRF_TRUSTED_ORIGINS:-}"
+      STACKBRIDGE_URL_PREFIX: "${STACKBRIDGE_URL_PREFIX:-}"
     volumes:
-      - ./data:/app/data
-      - ./logs:/app/logs
+      - ./data-django:/app/data
+      - ./logs-django:/app/logs
       - ./certs:/usr/local/share/ca-certificates/stackbridge:ro
     restart: unless-stopped
