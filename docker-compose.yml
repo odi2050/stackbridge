@@ -26,6 +26,7 @@ services:
       STACKBRIDGE_URL_PREFIX: "${STACKBRIDGE_URL_PREFIX:-}"
     volumes:
       - ${STACKBRIDGE_DATA_PATH:-./data}:/app/data
+      - ${STACKBRIDGE_MODULE_PATH:-./modules}:/opt/stackbridge/modules:ro
       - ${STACKBRIDGE_LOG_PATH:-./logs}:/app/logs
       - ./certs:/usr/local/share/ca-certificates/stackbridge:ro
     restart: unless-stopped

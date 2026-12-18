@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 tmp=$(mktemp -d)
-export STACKBRIDGE_BROWSER_TEST=1 STACKBRIDGE_DATA_DIR="$tmp" DJANGO_DEBUG=true DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1 PYTHONPATH="$PWD"
+export STACKBRIDGE_BROWSER_TEST=1 STACKBRIDGE_LEGACY_TOOLS=true STACKBRIDGE_DATA_DIR="$tmp" DJANGO_DEBUG=true DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1 PYTHONPATH="$PWD"
 export SECRET_KEY="$(python -c 'import secrets;print(secrets.token_hex(32))')"
 python scripts/browser_smoke_server.py > "$tmp/server.log" 2>&1 &
 pid=$!

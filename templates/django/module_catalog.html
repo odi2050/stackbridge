@@ -1,0 +1,27 @@
+<section class="module-panel">
+  {% if source_error %}<p role="status">{{ source_error }}</p>{% endif %}
+  <details {% if not source %}open{% endif %} class="advanced-options">
+    <summary>Connexion BookStack</summary>
+    {% if source.personal %}<p>Jeton personnel actif.</p>
+    <form method="post" action="{{ catalog_url }}">{% csrf_token %}<button type="submit" class="secondary" name="action" value="forget_bookstack">Retirer mon jeton</button></form>
+    {% else %}
+    <form class="module-form" method="post" action="{{ catalog_url }}">{% csrf_token %}
+      {{ credentials.as_p }}
+      <button type="submit" name="action" value="connect_bookstack">Utiliser mon jeton</button>
+    </form>
+    {% endif %}
+  </details>
+  {% if source %}
+  <form class="module-form catalog-filter" method="get" action="{{ catalog_url }}">
+    <label for="catalog-book">Livre</label>
+    <select name="book" id="catalog-book"><option value="">Tous les livres</option>{% for book in books %}<option value="{{ book.id }}" {% if book.id == selected_book %}selected{% endif %}>{{ book.name }}</option>{% endfor %}</select>
+    <label for="catalog-query">Titre de page</label>
+    <input id="catalog-query" name="q" value="{{ query }}" maxlength="120" type="search">
+    <button class="secondary">Filtrer</button>
+  </form>
+  {% if previous or next %}<nav class="catalog-pagination" aria-label="Pagination">
+    {% if previous %}<a href="{{ catalog_url }}?p={{ previous }}&amp;book={{ selected_book|default_if_none:'' }}&amp;q={{ query|urlencode }}">Précédent</a>{% endif %}
+    {% if next %}<a href="{{ catalog_url }}?p={{ next }}&amp;book={{ selected_book|default_if_none:'' }}&amp;q={{ query|urlencode }}">Suivant</a>{% endif %}
+  </nav>{% endif %}
+  {% endif %}
+</section>

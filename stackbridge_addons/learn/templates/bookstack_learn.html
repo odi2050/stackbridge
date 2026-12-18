@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}StackLearn · {{ app_name }}{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>StackLearn</h1><p>Créez un cours et un QCM à partir d’une page BookStack.</p></div></header>
+{% include "module_catalog.html" %}
+{% if pages %}
+<section class="module-panel">
+  <form method="post" class="module-form">{% csrf_token %}
+    <label for="course-page">Page du cours</label><select id="course-page" name="page" required>{% include "source_options.html" %}</select>
+    <button class="primary" name="action" value="generate">Générer le cours</button>
+  </form>
+</section>
+{% endif %}
+{% if courses %}
+<section class="module-panel"><h2>Cours disponibles</h2><ul class="source-list">
+{% for course in courses %}<li><a href="{% url 'stacklearn_course' course.id %}">{{ course.title }}</a><small>{{ course.page }} · {% if course.published %}Publié{% else %}Brouillon{% endif %}</small></li>{% endfor %}
+</ul></section>{% endif %}
+{% endblock %}

@@ -1,67 +1,48 @@
-# Modules StackBridge 2.1
+# Modules StackBridge 2.2
 
-Les outils partagent les sessions Django et les documents convertis, sans serveur ou file de tâches supplémentaire. La liste `STACKBRIDGE_MODULES=flow,ai,collab,learn` active les outils individuellement ; une route désactivée renvoie 404. Le module historique d'import reste accessible.
+Les outils exploitent les pages déjà présentes dans BookStack. Le sélecteur commun charge les livres et les pages disponibles. Vous pouvez filtrer par livre ou par titre. Les résultats suivent les droits BookStack du jeton utilisé.
 
-## StackFlow — Éditeur visuel
+## Activation et droits
 
-Depuis StackFlow, créer un workflow visuel. Ajouter des blocs, les déplacer à la souris ou au clavier, relier leurs sorties en sélectionnant les cibles ou en cliquant sur les blocs. Un modèle est sauvegardé et ses exécutions utilisent un instantané.
+L’image `odi2050/stackbridge:latest` contient le socle d’import. Chaque extension est disponible dans une image de la forme `odi2050/stackbridge:<module>-<version>`. Le script `scripts/install-module.sh` extrait le module dans le dossier monté par Compose. Il réutilise une image locale créée avec `docker load` lorsque le registre est inaccessible. StackBridge charge uniquement les modules installés, activés et de la même version que le socle. Redémarrez ou recréez le conteneur après installation ou changement de sélection.
+
+Dans **Comptes et droits**, attribuez les permissions aux groupes ou aux comptes. Les permissions individuelles et les permissions héritées des groupes sont cumulatives.
+
+| Permission | Effet |
+|---|---|
+| Utiliser StackFlow | Accès aux workflows et à leurs exécutions. |
+| Utiliser StackAI | Analyse des pages et exécution des blocs IA de StackFlow. |
+| Utiliser StackCollab | Lecture des discussions et envoi avec un jeton personnel. |
+| Utiliser StackLearn | Génération et consultation de cours, publication de ses propres cours et QCM. |
+| Administrer StackBridge | Gestion complète des paramètres, des comptes et des droits. |
+
+Un module refusé est absent du menu. Ses URL directes renvoient 404. La désactivation d’un module conserve ses données. Pour désinstaller ses fichiers, retirez-le de `STACKBRIDGE_MODULES`, supprimez son dossier d’installation puis recréez le conteneur.
+
+## StackFlow
+
+Créez un graphe visuel, puis sélectionnez un workflow et une page BookStack. Une exécution enregistre la définition du graphe, référence la page par son identifiant et relit son contenu lors de la reprise.
 
 | Bloc | Action |
 |---|---|
-| Départ et fin | Définissent les limites du graphe |
-| Validation humaine | Pause et note de validation |
-| Résumé IA / Mots-clés IA / Question IA | Analyse du document original avec le modèle administrateur |
-| Condition automatique | Teste la présence d'un texte dans le document ou le dernier résultat IA ; sortie Oui/Non |
-| Décision humaine | Demande une sortie Oui/Non |
+| Validation humaine | Suspend l’exécution jusqu’à la validation d’un utilisateur. |
+| Résumé, mots-clés ou question | Analyse le texte de la page avec le fournisseur IA configuré. Le bloc requiert StackAI et son droit d’accès. |
+| Condition automatique | Cherche une expression dans la page ou le dernier résultat IA et emprunte la branche correspondante. |
+| Décision humaine | Demande un choix Oui ou Non. |
 
-Le moteur vérifie l'accessibilité de tous les blocs, les connexions nécessaires et l'absence de cycles (25 blocs maximum). Après validation ou lancement d'un bloc, il enchaîne les blocs automatiques, jusqu'à une validation humaine, une fin ou une limite de traitement ; un appel IA maximum par requête. En cas d'échec, la progression acquise est conservée et le bloc peut être relancé. Un verrou protège l'exécution concurrente ; récupération disponible après dix minutes si le processus a été interrompu. Le journal conserve les blocs, les décisions et les résultats IA.
+Le démarrage exécute les premiers blocs automatiques. Une requête traite jusqu’à cinq blocs et un appel IA. La progression et le journal permettent de reprendre le workflow après un échec. La récupération d’un bloc interrompu est disponible après dix minutes. Le moteur valide un graphe de 25 blocs maximum avec des branches sans boucle.
 
-Les workflows linéaires 2.0 restent utilisables. Cliquez sur **Éditer le graphe** pour convertir un modèle historique ; les exécutions précédentes ne changent pas. Les boucles, cron, webhooks, connecteurs génériques, publication BookStack automatique et file de tâches distribuée ne sont pas inclus. L'import reste une action explicite dans StackBridge.
+## StackAI
 
-## StackAI — RAG multi-documents
+Pour un résumé ou des mots-clés, cochez une page. Pour une question, cochez jusqu’à dix pages dans les résultats affichés. StackAI lit la version BookStack actuelle, classe les passages par pertinence lexicale et renvoie une réponse accompagnée de liens vers les pages. La réponse et les passages utilisés restent dans le traitement de la requête. La portée d’une analyse dépend du budget de contexte de l’IA. Pour ajouter le classement sémantique aux résultats lexicaux, renseignez `RAG_EMBEDDING_MODEL` et, pour un fournisseur distinct, `RAG_EMBEDDING_URL` et `RAG_EMBEDDING_API_KEY` dans `.env`.
 
-Les analyses individuelles (résumé, mots-clés, question) sont conservées. Dans **Bibliothèque RAG**, indexer la version originale ou IA de ses documents. L'index en SQLite contient des passages avec recouvrement, version, date et vecteurs éventuels. Une modification du document rend son index obsolète et impose la réindexation.
+## StackCollab
 
-- Sélectionner jusqu'à 20 documents actualisés et poser une question ; indexation groupée de 5 documents maximum.
-- Recherche BM25 locale ; embeddings sémantiques facultatifs via API OpenAI-compatible et fusion de classement. Si le service d'embeddings est absent ou indisponible, la recherche lexicale fonctionne.
-- Les passages les mieux classés sont envoyés au LLM configuré dans Administration, avec un budget borné et des identifiants [S1], [S2], etc. Le résultat cite les extraits effectivement fournis ; vérifier les affirmations du modèle.
-- L'historique contient les réponses et leurs sources. Les réponses dérivées d'un document supprimé sont supprimées. Les index et réponses peuvent également être retirés manuellement.
-- Les documents privés sont limités au propriétaire. Les partages StackCollab ne confèrent pas un droit d'envoyer le contenu au fournisseur IA.
-
-L'indexation est limitée aux 160 000 premiers caractères textuels par document, sans les images, et les requêtes à 1 000 caractères. Les traitements sont synchrones : adapter la charge et les délais du proxy. Pour un corpus volumineux, prévoir un service dédié et une file de tâches ; SQLite n'est pas un moteur vectoriel à grande échelle.
-
-### Embeddings
-
-Les variables suivantes sont facultatives, exemple d'un service interne compatible avec l'endpoint OpenAI `/embeddings` :
-
-```dotenv
-RAG_EMBEDDING_URL=http://ollama:11434/v1
-RAG_EMBEDDING_MODEL=nomic-embed-text
-RAG_EMBEDDING_API_KEY=
-```
-
-Le nom DNS et le modèle doivent exister dans votre infrastructure. Si l'URL est vide, le fournisseur IA administrateur est utilisé ; si le modèle d'embeddings est vide, seul BM25 est utilisé. Utiliser TLS vérifié en production. La clé IA existante est réutilisée uniquement pour la même URL, jamais pour un fournisseur distinct. Réindexer après changement de modèle ou d'URL. Ne pas transmettre de données sensibles à un fournisseur non approuvé. Le service d'embeddings n'est pas fourni automatiquement par Docker.
-
-## StackCollab — Coédition
-
-Le propriétaire ouvre une discussion sur un document et partage avec l'identifiant ou l'e-mail exact d'un compte existant actif. Il choisit **lecture/commentaire** ou **coédition**, et peut modifier ou retirer l'accès à tout moment. Les droits sont contrôlés côté serveur lors de chaque synchronisation.
-
-Le propriétaire crée un brouillon collaboratif autonome à partir du texte de la version sélectionnée. Les éditeurs travaillent simultanément en texte/Markdown dans ce même brouillon. Une synchronisation toutes les 2,5 secondes indique les participants présents, et la sauvegarde automatique compare les révisions pour fusionner les changements indépendants. Lorsqu'un même passage est modifié de façon incompatible, les deux versions sont conservées dans l'interface : adopter le serveur ou éditer manuellement la fusion et la confirmer. Les modifications locales ne sont pas écrasées silencieusement.
-
-L'historique conserve les 80 dernières révisions ; le propriétaire peut restaurer un état en créant une nouvelle révision. **Exporter comme nouveau document** produit un document StackBridge assaini à partir du Markdown courant, sans écraser les images, la mise en page ou la version originale du document source. Taille maximale du brouillon : 100 000 caractères. Les anciens partages sont en lecture seule jusqu'à ce que le propriétaire autorise explicitement la coédition.
-
-Cette édition synchronisée utilise HTTP et des révisions, pas un CRDT riche de type Google Docs. Les conflits superposés nécessitent une intervention, et les brouillons n'éditent pas le DOCX/PDF ou les pages BookStack à la volée. Aucun envoi de mail ni synchronisation BookStack automatique.
+Sélectionnez une page pour retrouver ses commentaires actifs, archivés et leurs réponses. Les commentaires affichés viennent de BookStack 25.11 ou supérieur. Avec un jeton API **personnel** autorisé à commenter, ajoutez un commentaire ou répondez à un fil. BookStack enregistre le message sous l’identité du propriétaire du jeton.
 
 ## StackLearn
 
-Un administrateur crée un cours textuel et un QCM (1 à 25 questions), avec une question par ligne :
-```text
-Quel protocole fournit le contrôle d'accès réseau ? | DNS | 802.1X | SNMP | NTP | 2
-```
-Les quatre choix doivent être distincts ; l'index final 1 à 4 désigne la réponse correcte. Un brouillon est privé ; le créateur le publie explicitement à tous les comptes de l'instance ou le retire du catalogue. Les apprenants consultent le cours, répondent à toutes les questions et obtiennent un score calculé côté serveur. Historique individuel des tentatives. Pas d'affectation par groupe, de LMS/SCORM ni de certification dans cette version.
+Sélectionnez une page BookStack et cliquez sur **Générer le cours**. Le modèle produit le texte et des QCM, puis enregistre un brouillon privé. Après relecture, son créateur peut publier le cours dans le catalogue. Le cours ne s’ouvre que si l’apprenant peut encore lire la page source avec son jeton BookStack. Les tentatives et leurs scores sont enregistrés pour l’apprenant.
 
-## Stockage et droits
+## Identité et accès aux pages
 
-L'accès aux workflows et analyses est privé. Les documents de collaboration sont visibles uniquement au propriétaire et aux comptes invités ; les formations publiées sont accessibles à tous les comptes authentifiés. Désactiver un module ne supprime pas ses données. Supprimer un document supprime ses workflows, analyses, index, réponses sourcées, partages, brouillons et commentaires associés ; les événements d'import BookStack demeurent. Sauvegarder la base et la configuration avec leurs clés. SQLite convient à une instance peu concurrente ; mesurer la charge avant généralisation.
-
-La migration de 2.0 à 2.1 est additive et conserve les modèles historiques ainsi que les partages (en lecture seule par défaut). Le conteneur applique la migration automatiquement au démarrage.
+L’activation du module et la permission StackBridge contrôlent l’entrée dans l’outil. Le jeton BookStack contrôle les pages. Le jeton personnel des modules reste en mémoire côté serveur pendant huit heures au maximum, jusqu’à son retrait, la déconnexion ou le redémarrage du service. Le jeton de lecture partagé, facultatif, expose à tous les utilisateurs autorisés à un module les pages que son compte BookStack peut lire. Choisissez un compte de lecture aux droits adaptés et laissez cette option vide si les droits doivent rester strictement individuels.

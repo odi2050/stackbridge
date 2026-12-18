@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
-  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||undefined,args:['--no-sandbox']});
   const errors=[];
   const contextA=await browser.newContext({viewport:{width:1440,height:1000}});
   const contextB=await browser.newContext({viewport:{width:1440,height:1000}});
@@ -18,6 +18,17 @@ const assert=require('node:assert/strict');
   }
   try{
     await login(a,'alice');await login(b,'bob');
+    await a.waitForFunction(() => Array.from(document.querySelector('#book').options).some(option => option.value === '5'));
+    await a.locator('#files').setInputFiles({name:'routeur.txt',mimeType:'text/plain',buffer:Buffer.from('contenu importé')});
+    assert.equal(await a.locator('#import-options details').getAttribute('open'),null);
+    await a.getByRole('button',{name:'Préparer les documents'}).click();
+    await a.getByRole('heading',{name:'Vérifier les documents'}).waitFor();
+    await a.getByRole('button',{name:'Aperçu',exact:true}).click();
+    await a.locator('#preview').getByText('contenu importé').waitFor();
+    await a.getByRole('dialog').getByRole('button',{name:'Fermer',exact:true}).click();
+    await a.locator('#book').selectOption('5');
+    await a.getByRole('button',{name:'Publier les pages sélectionnées'}).click();
+    await a.getByText('1 page(s) publiée(s) dans BookStack.').waitFor();
     await a.goto(host+'/flow/builder/');
     await a.locator('#workflow-name').fill('Contrôle visuel');
     await a.locator('#add-node').click();

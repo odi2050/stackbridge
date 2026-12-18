@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}StackCollab · {{ app_name }}{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>StackCollab</h1><p>Consultez les discussions des pages BookStack.</p></div></header>
+{% include "module_catalog.html" %}
+{% if pages %}<section class="module-panel"><ul class="source-list">
+{% for candidate in pages %}<li><a href="?page={{ candidate.id }}&amp;book={{ selected_book|default_if_none:'' }}&amp;q={{ query|urlencode }}">{{ candidate.name }}</a></li>{% endfor %}
+</ul></section>{% endif %}
+{% if error %}<p class="module-message error" role="alert">{{ error }}</p>{% endif %}
+{% if page %}<section class="module-panel" id="discussion">
+<h2>{{ page.name }}</h2><a href="{{ page.url }}">Ouvrir dans BookStack</a>
+<details class="advanced-options"><summary>Aperçu de la page</summary><div class="source-text">{{ preview }}</div></details>
+<h3>Discussion</h3>
+{% for comment in active %}
+<article class="module-message {% if comment.depth %}source-reply{% endif %}">
+<strong>{{ comment.author|default:"Compte BookStack" }}</strong> <small>{{ comment.created }}</small><div class="source-text">{{ comment.text }}</div>
+{% if source.personal %}<details><summary>Répondre</summary>
+<form method="post" class="module-form">{% csrf_token %}<input type="hidden" name="reply_to" value="{{ comment.local_id }}">
+<label for="reply-{{ comment.local_id }}">Réponse</label><textarea id="reply-{{ comment.local_id }}" name="text" maxlength="4000" required></textarea><button class="secondary">Publier dans BookStack</button></form>
+</details>{% endif %}
+</article>
+{% empty %}<p>Aucun commentaire actif.</p>{% endfor %}
+{% if archived %}<details class="advanced-options"><summary>Commentaires archivés</summary>{% for comment in archived %}<article class="module-message"><strong>{{ comment.author|default:"Compte BookStack" }}</strong><div class="source-text">{{ comment.text }}</div></article>{% endfor %}</details>{% endif %}
+{% if source.personal %}<form method="post" class="module-form">{% csrf_token %}
+<label for="comment-text">Ajouter un commentaire</label><textarea id="comment-text" name="text" maxlength="4000" required></textarea><button class="primary">Publier dans BookStack</button></form>{% endif %}
+</section>{% endif %}
+{% endblock %}

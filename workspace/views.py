@@ -17,13 +17,14 @@ from pathlib import Path, PurePosixPath
 import requests
 from authlib.integrations.requests_client import OAuth2Session
 from authlib.jose import JsonWebToken
+from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.http import FileResponse, JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -36,6 +37,10 @@ from services.converter import convert, SUPPORTED
 from services.runtime import logger, LOG_DIR
 from version import APP_NAME, APP_DESCRIPTION, APP_VERSION
 from .models import Document, ImportEvent
+from .access import can_access, feature_access
+from .context import logo_path
+from .middleware import oidc_admin_claims
+from . import retention
 from .sanitize import clean_html
 
 def error(message, status=400, **extra):
@@ -117,7 +122,7 @@ def user_login(request):
             user = authenticate(request, username=username, password=request.POST.get("password"))
             # Staff accounts remain available for administration recovery; regular accounts
             # require a configured fallback and a recent OIDC failure when SSO is enabled.
-            if user and (local_available or user.is_staff):
+            if user and (local_available or user.is_staff or user.has_perm("workspace.administer_stackbridge")):
                 target = safe_next(request, request.session.pop("login_next", reverse("home")))
                 login(request, user)
                 request.session["local_fallback"] = bool(cfg.get("oidc_enabled"))
@@ -182,6 +187,10 @@ def oidc_callback(request):
             return error("Compte désactivé.", 403)
         target = safe_next(request, request.session.pop("login_next", reverse("home")))
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        request.session["verified_oidc"] = {
+            "issuer": claims["iss"], "client": cfg["oidc_client_id"],
+            "roles": oidc_admin_claims(claims, cfg["oidc_client_id"]),
+        }
         request.session.pop("oidc_failure_at", None)
         request.session["local_fallback"] = False
         return redirect(target)
@@ -192,14 +201,30 @@ def oidc_callback(request):
 
 @require_POST
 def user_logout(request):
+    if request.user.is_authenticated:
+        owned(request).filter(expires_at__isnull=False, import_session=import_session(request)).delete()
+        from .bookstack_source import forget_credentials
+        forget_credentials(request)
     logout(request)
     return redirect("user_login")
 
 def owned(request):
     return Document.objects.filter(owner=request.user)
 
+def import_session(request):
+    return hashlib.sha256((request.session.session_key or "").encode()).hexdigest()
+
+
 def get_doc(request, key):
-    return owned(request).filter(pk=key).first()
+    from django.db.models import Q
+    if not can_access(request.user, "import"):
+        return None
+    cfg = settings.load()
+    archives = retention.archived(cfg)
+    current = Q(import_session=import_session(request))
+    work = current & Q(expires_at__gt=timezone.now())
+    visible_archive = archives if can_access(request.user, "archive", cfg) else archives & current
+    return owned(request).filter(visible_archive | work, pk=key).first()
 
 def doc_info(doc):
     return {"id": str(doc.pk), "title": doc.title, "file": doc.source_name, "chapter": doc.chapter or None,
@@ -208,19 +233,23 @@ def doc_info(doc):
 @login_required
 @require_GET
 def home(request):
-    return render(request, "home.html", {"recent": owned(request).defer("original_html", "ai_html", "revisions")[:5]})
+    cfg = settings.load()
+    if not can_access(request.user, "import", cfg):
+        return render(request, "welcome.html")
+    recent = owned(request).filter(retention.archived(cfg)).defer("original_html", "ai_html", "revisions")[:5] if can_access(request.user, "archive", cfg) else []
+    return render(request, "home.html", {"recent": recent})
 
-@login_required
+@feature_access("archive")
 @require_GET
 def documents(request):
     from django.core.paginator import Paginator
     query = request.GET.get("q", "")[:200]
-    items = owned(request)
+    items = owned(request).filter(retention.archived(settings.load()))
     if query:
         items = items.filter(title__icontains=query)
     return render(request, "documents.html", {"page": Paginator(items.defer("original_html", "ai_html", "revisions"), 25).get_page(request.GET.get("page")), "query": query})
 
-@login_required
+@feature_access("history")
 @require_GET
 def history(request):
     from django.core.paginator import Paginator
@@ -240,12 +269,14 @@ def document_list(request):
         except ValidationError:
             doc = None
         return JsonResponse({"success": True, "items": [doc_info(doc)]}) if doc else error("Document introuvable.", 404)
-    return JsonResponse({"success": True, "items": [doc_info(d) for d in owned(request)[:50]]})
+    if not can_access(request.user, "archive"):
+        return error("Accès aux documents conservés requis.", 403)
+    return JsonResponse({"success": True, "items": [doc_info(d) for d in owned(request).filter(retention.archived(settings.load()))[:50]]})
 
-@login_required
+@feature_access("archive")
 @require_POST
 def delete_document(request, key):
-    owned(request).filter(pk=key).delete()
+    owned(request).filter(retention.archived(settings.load()), pk=key).delete()
     return redirect("documents")
 
 @require_GET
@@ -257,13 +288,56 @@ def health(request):
 
 @require_GET
 def version_info(request):
-    return JsonResponse({"name": APP_NAME, "description": APP_DESCRIPTION, "version": APP_VERSION})
+    return JsonResponse({"name": settings.load().get("instance_name") or APP_NAME, "description": APP_DESCRIPTION, "version": APP_VERSION})
 
 @api_access
 @require_GET
 def public_settings(request):
     cfg = settings.load()
     return JsonResponse({"success": True, "configured": {"bookstack": bool(cfg["bookstack_url"] and cfg["token_id"] and cfg["token_secret"]), "ai": bool(cfg["ai_url"] and cfg["ai_model"]), "oidc": bool(cfg.get("oidc_enabled"))}})
+
+@require_GET
+def brand_logo(request):
+    try:
+        return FileResponse(logo_path().open("rb"), content_type="image/png",
+                            headers={"Cache-Control": "no-store"})
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+
+
+@staff_access
+@require_POST
+def update_logo(request):
+    from PIL import Image, ImageOps
+
+    if request.POST.get("action") == "remove":
+        logo_path().unlink(missing_ok=True)
+        messages.success(request, "Logo retiré.")
+        return redirect("admin")
+    image = request.FILES.get("logo")
+    if image is None or image.size > 2 * 1024 * 1024:
+        messages.error(request, "Choisissez une image PNG, JPEG ou WebP de 2 Mo maximum.")
+        return redirect("admin")
+    try:
+        with Image.open(image, formats=["PNG", "JPEG", "WEBP"]) as opened:
+            if opened.width * opened.height > 8_000_000:
+                raise ValueError("Dimensions trop importantes.")
+            normalized = ImageOps.exif_transpose(opened).convert("RGBA")
+            normalized.thumbnail((512, 512))
+            normalized.info.clear()
+            with tempfile.NamedTemporaryFile(dir=logo_path().parent, delete=False) as temporary:
+                temp_path = Path(temporary.name)
+                try:
+                    normalized.save(temporary, format="PNG")
+                    temporary.close()
+                    temp_path.replace(logo_path())
+                finally:
+                    temp_path.unlink(missing_ok=True)
+        messages.success(request, "Logo mis à jour.")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        messages.error(request, "Image invalide. Vérifiez le format et les dimensions.")
+    return redirect("admin")
+
 
 @staff_access
 @require_GET
@@ -330,6 +404,8 @@ def admin_logs(request):
 @api_access
 @require_POST
 def books(request):
+    if not can_access(request.user, "import"):
+        return error("Droit d’import requis.", 403)
     try:
         d = settings.resolve(body(request))
         return JsonResponse({"success": True, "books": bookstack.books(d["url"], d["token_id"], d["token_secret"])})
@@ -352,6 +428,8 @@ def chapter_name(name, mode):
 @api_access
 @require_POST
 def analyze(request):
+    if not can_access(request.user, "import"):
+        return error("Droit d’import requis.", 403)
     limit = MAX_UPLOAD_MB * 1024 * 1024
     if int(request.META.get("CONTENT_LENGTH") or 0) > limit + 4 * 1024 * 1024:
         return error("Transfert trop volumineux.", 413)
@@ -360,6 +438,7 @@ def analyze(request):
     if not files or len(files) > 2000 or sum(f.size for f in files) > limit:
         return error("Aucun fichier ou limite d'import dépassée.", 413)
     created = []
+    expires_at = retention.temporary_expiry(settings.load())
     remaining = limit
     try:
         def convert_stream(name, stream, size):
@@ -375,7 +454,7 @@ def analyze(request):
                 shutil.copyfileobj(stream, temp)
                 temp.flush()
                 html_content, meta = convert(temp.name, OCR_LANG)
-            created.append(Document(owner=request.user, title=Path(name).stem[:255], source_name=name, size_bytes=size,
+            created.append(Document(owner=request.user, expires_at=expires_at, import_session=import_session(request), title=Path(name).stem[:255], source_name=name, size_bytes=size,
                 chapter=chapter_name(name, request.POST.get("structure_mode")) if request.POST.get("structure") == "true" else "",
                 original_html=clean_html(html_content), metadata=meta))
         for index, file in enumerate(files):
@@ -396,7 +475,7 @@ def analyze(request):
             return error("Aucun document compatible.")
         with transaction.atomic():
             Document.objects.bulk_create(created)
-        return JsonResponse({"success": True, "items": [doc_info(d) for d in created]})
+        return JsonResponse({"success": True, "temporary": expires_at is not None, "items": [doc_info(d) for d in created]})
     except (ValueError, zipfile.BadZipFile):
         return error("Archive ou fichier invalide, ou limite d'import dépassée.")
     except Exception:
@@ -464,6 +543,8 @@ def download_document(request, key):
 @api_access
 @require_POST
 def publish(request):
+    if not can_access(request.user, "import"):
+        return error("Droit d’import requis.", 403)
     results = []
     try:
         d = settings.resolve(body(request))
@@ -498,9 +579,12 @@ def publish(request):
                 event.page_id = str(page.get("id") or "")
                 event.status = "success"
                 event.save(update_fields=["page_id", "status"])
-                doc.preferred_version = version
-                doc.save(update_fields=["preferred_version", "updated_at"])
-                results.append({"file": doc.source_name, "page": page, "version": version})
+                if doc.expires_at:
+                    Document.objects.filter(pk=doc.pk).delete()
+                else:
+                    Document.objects.filter(pk=doc.pk).update(preferred_version=version, updated_at=timezone.now())
+                results.append({"id": str(event.document_id), "file": doc.source_name, "page": page, "version": version,
+                                "temporary": doc.expires_at is not None})
             except Exception:
                 event.status = "failed"
                 event.save(update_fields=["status"])

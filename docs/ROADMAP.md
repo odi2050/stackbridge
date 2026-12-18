@@ -1,4 +1,4 @@
-# Feuille de route StackBridge 1.2
+# Feuille de route StackBridge
 
 Cette feuille de route couvre les demandes de correction et d'évolution du parcours d'import.
 
@@ -14,11 +14,10 @@ Cette feuille de route couvre les demandes de correction et d'évolution du parc
 | P1 | Contrôle qualité | Les parcours critiques sont couverts par des tests exécutés avant la construction Docker. | Terminé |
 | P2 | Validation sur une instance réelle | Tester l'import d'un corpus DOCX/PDF/ZIP et les révisions avec les services BookStack et IA de production. | À valider au déploiement |
 
-## Validation de déploiement
+## Vérification de la version 2.2 en recette
 
-1. Installer l'image `1.2.0` sur un environnement de recette.
-2. Vérifier la connexion BookStack et charger un livre de test.
-3. Tester un document original, sa version IA, une révision commentée et son téléchargement.
-4. Importer successivement l'original puis la version IA et comparer les pages BookStack.
-5. Tester une archive ZIP créant un nouveau chapitre.
-6. Si OIDC est activé, vérifier le callback, le sous-chemin éventuel et l'accès de secours après une panne simulée.
+1. Démarrer le socle avec les seuls modules à valider et attribuer les permissions de groupe.
+2. Ouvrir un compte ordinaire, vérifier le chargement automatique des livres et publier un document avec sa version IA.
+3. Vérifier la connexion d’un administrateur local et d’un administrateur OIDC, puis retirer le droit StackLearn et contrôler le menu et l’URL directe.
+4. Exécuter un workflow sur une page, poser une question sur plusieurs pages, répondre à un commentaire et générer un cours depuis BookStack.
+5. Contrôler que la purge supprime les documents convertis selon la configuration et conserve les événements d’import.

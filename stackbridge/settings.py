@@ -1,5 +1,6 @@
 """Small, offline-ready Django deployment. No separate frontend or queue."""
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 from django.core.exceptions import ImproperlyConfigured
@@ -42,7 +43,7 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware", "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware", "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware", "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "workspace.middleware.SecurityMiddleware",
+    "workspace.middleware.AdministrationMiddleware", "workspace.middleware.SecurityMiddleware",
 ]
 ROOT_URLCONF = "stackbridge.urls"
 WSGI_APPLICATION = "stackbridge.wsgi.application"
@@ -78,4 +79,16 @@ DATA_UPLOAD_MAX_NUMBER_FILES = 2000
 FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 CSRF_FAILURE_VIEW = "workspace.views.csrf_failure"
 
-STACKBRIDGE_MODULES = frozenset(x.strip().lower() for x in os.getenv("STACKBRIDGE_MODULES", "flow,ai,collab,learn").split(",") if x.strip())
+STACKBRIDGE_LEGACY_TOOLS = os.getenv("STACKBRIDGE_LEGACY_TOOLS", "false").lower() == "true"
+MODULE_DIRECTORY = Path(os.getenv("STACKBRIDGE_MODULE_DIR", "/opt/stackbridge/modules"))
+sys.path.append(str(MODULE_DIRECTORY))
+requested_modules = frozenset(os.getenv("STACKBRIDGE_MODULES", "flow,ai,collab,learn").lower().replace(" ", "").split(","))
+installed_modules = set()
+version = (BASE_DIR / "VERSION").read_text().strip()
+for module in ("flow", "ai", "collab", "learn"):
+    packaged = MODULE_DIRECTORY / "stackbridge_addons" / module / "VERSION"
+    bundled = BASE_DIR / "stackbridge_addons" / module / "__init__.py"
+    if module in requested_modules and (bundled.is_file() or (packaged.is_file() and packaged.read_text().strip() == version)):
+        INSTALLED_APPS.append(f"stackbridge_addons.{module}")
+        installed_modules.add(module)
+STACKBRIDGE_MODULES = frozenset(installed_modules)

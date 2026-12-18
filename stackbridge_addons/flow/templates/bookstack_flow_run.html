@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Exécution · StackFlow{% endblock %}
+{% block content %}
+<a href="{% url 'stackflow' %}">← StackFlow</a>
+<header class="page-head"><div><h1>{{ run.workflow.name }}</h1><a href="{{ page.url }}">{{ page.name }}</a></div></header>
+<section class="module-panel">
+{% if run.cancelled %}<p>Exécution annulée.</p>{% elif run.finished %}<p>Workflow terminé.</p>
+{% elif run.graph_state == "running" %}
+<form class="module-form" method="post">{% csrf_token %}<p>Bloc en cours d’exécution. Si l’exécution est interrompue, elle peut être récupérée après dix minutes.</p><button class="secondary" name="action" value="recover">Récupérer</button></form>
+{% else %}{% with node=run.next_step %}
+<h2>{{ node.label }}</h2>
+<form class="module-form" method="post">{% csrf_token %}
+<input type="hidden" name="node" value="{{ node.id }}"><input type="hidden" name="step" value="{{ run.completed }}">
+{% if node.type == "decision" %}<label for="decision">Décision</label><select id="decision" name="branch"><option value="yes">Oui</option><option value="no">Non</option></select>{% endif %}
+{% if node.type == "manual" or node.type == "decision" %}<label for="flow-note">Note facultative</label><textarea id="flow-note" name="note" maxlength="1000"></textarea>{% endif %}
+<div class="drop-buttons"><button class="primary" name="action" value="advance">{% if node.type == "manual" or node.type == "decision" %}Valider{% else %}Exécuter le bloc{% endif %}</button><button class="secondary" name="action" value="cancel">Annuler le workflow</button></div>
+</form>
+{% endwith %}{% endif %}
+</section>
+{% if run.events %}<section class="module-panel"><h2>Journal d’exécution</h2>
+{% for event in run.events %}<article class="module-message"><strong>{{ event.label }}</strong>{% if event.branch %}<p>Branche · {% if event.branch == 'yes' %}Oui{% else %}Non{% endif %}</p>{% endif %}{% if event.note %}<p>{{ event.note }}</p>{% endif %}{% if event.result %}<div class="source-text">{{ event.result }}</div>{% endif %}</article>{% endfor %}
+</section>{% endif %}
+{% endblock %}

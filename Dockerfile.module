@@ -1,0 +1,5 @@
+FROM scratch
+ARG MODULE
+LABEL org.opencontainers.image.title="StackBridge ${MODULE}"
+COPY stackbridge_addons/${MODULE}/ /module/
+COPY VERSION /module/VERSION

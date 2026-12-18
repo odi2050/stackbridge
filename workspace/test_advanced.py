@@ -1,16 +1,18 @@
 import json
 from unittest.mock import patch, Mock
 from django.contrib.auth import get_user_model
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from datetime import timedelta
 from services import rag_engine, settings
-from . import collaboration, rag, workflow_graph
+from . import collaboration, rag
+from stackbridge_addons.flow import graph as workflow_graph
 from .models import (Document, DocumentAnalysis, DocumentShare, CollaborativeDraft, DraftRevision,
                      DocumentIndex, DocumentChunk, RagAnswer, Workflow, WorkflowRun)
 
 
+@override_settings(STACKBRIDGE_LEGACY_TOOLS=True)
 class AdvancedModulesTests(TestCase):
     def setUp(self):
         self.config = {**settings.DEFAULTS, "ai_url": "https://ai.example/v1", "ai_model": "local"}

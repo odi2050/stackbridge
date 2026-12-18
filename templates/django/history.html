@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Historique — StackBridge{% endblock %}
+{% block title %}Historique · {{ app_name }}{% endblock %}
 {% block content %}
 <header class="list-header"><div><h1>Historique des imports</h1><p>Retrouvez les résultats de publication dans BookStack.</p></div></header>
 <form class="filter-form" method="get"><label for="status">Statut</label><select id="status" name="status"><option value="">Tous</option><option value="success" {% if status == 'success' %}selected{% endif %}>Publié</option><option value="failed" {% if status == 'failed' %}selected{% endif %}>Échec</option><option value="pending" {% if status == 'pending' %}selected{% endif %}>En cours / à vérifier</option></select><button class="secondary">Filtrer</button></form>

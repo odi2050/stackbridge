@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from services import settings, document_ai
 from services.runtime import logger
 from .models import Course, Document, DocumentAnalysis, DocumentComment, DocumentShare, QuizAttempt, Workflow, WorkflowRun
-from . import workflow_graph
+from stackbridge_addons.flow import graph as workflow_graph
 from .module_forms import AnalysisForm, CourseForm, RunForm, WorkflowForm
 
 

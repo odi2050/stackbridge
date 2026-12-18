@@ -6,6 +6,7 @@ from services import settings, document_ai
 from .models import Course, Document, DocumentAnalysis, DocumentComment, DocumentShare, QuizAttempt, Workflow, WorkflowRun
 
 
+@override_settings(STACKBRIDGE_LEGACY_TOOLS=True)
 class ModuleTests(TestCase):
     def setUp(self):
         config = {**settings.DEFAULTS, "ai_url": "https://ai.example", "ai_model": "local"}

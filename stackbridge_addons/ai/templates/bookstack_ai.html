@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}StackAI · {{ app_name }}{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>StackAI</h1><p>Résumez une page ou interrogez plusieurs pages BookStack.</p></div></header>
+{% include "module_catalog.html" %}
+{% if error %}<p class="module-message error" role="alert">{{ error }}</p>{% endif %}
+{% if pages %}
+<section class="module-panel">
+<form class="module-form" method="post">{% csrf_token %}
+  <fieldset class="catalog-pages"><legend>Pages à analyser</legend>
+  {% for page in pages %}<label><input type="checkbox" name="pages" value="{{ page.id }}" {% if page.id in selected %}checked{% endif %}> {{ page.name }}</label>{% endfor %}
+  </fieldset>
+  <div class="drop-buttons"><button class="secondary" name="action" value="summary">Résumer</button><button class="secondary" name="action" value="keywords">Extraire les mots-clés</button></div>
+  <label for="source-question">Question</label><textarea id="source-question" name="question" maxlength="500" rows="2">{{ question }}</textarea>
+  <button class="primary" name="action" value="question">Poser la question</button>
+</form>
+</section>
+{% elif source %}<p>Aucune page trouvée.</p>{% endif %}
+{% if answer %}<section class="module-panel"><h2>Résultat</h2>{% if scope %}<p>{{ scope }}</p>{% endif %}<div class="source-text">{{ answer }}</div>
+<h3>Sources</h3><ol>{% for citation in citations %}<li><a href="{{ citation.url }}">[S{{ forloop.counter }}] {{ citation.title }}</a>{% if citation.position %} · passage {{ citation.position }}{% endif %}</li>{% endfor %}</ol>
+</section>{% endif %}
+{% endblock %}

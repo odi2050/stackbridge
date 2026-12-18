@@ -1,59 +1,57 @@
-# StackBridge 2.1 — Plateforme documentaire auto-hébergée
+# StackBridge 2.2
 
-StackBridge est une suite modulaire open source basée sur Django 5.2 LTS. Elle fonctionne en Docker, avec SQLite, sans CDN ni service frontend externe. Le module historique importe des documents vers BookStack ; quatre outils complémentaires partagent les mêmes comptes, paramètres et documents.
+StackBridge importe des documents dans BookStack depuis une interface auto-hébergée. Le socle prend en charge les dossiers, les ZIP, Word, PDF, Markdown, HTML, TXT et les images. Il propose l’OCR, l’aperçu, l’amélioration par IA et la publication de la version sélectionnée. Les fichiers peuvent être conservés pour une reprise ultérieure ou supprimés à la fin de la session d’import.
 
-| Outil | Fonctionnalités |
+| Module facultatif | Source et usage |
 |---|---|
-| StackBridge | Import DOCX/Word, PDF, Markdown, HTML, TXT, images, dossiers et ZIP ; OCR, prévisualisation, versions originale/IA, révisions et publication BookStack. |
-| StackFlow | Éditeur visuel avec blocs, connexions, conditions, branches, actions IA et journal d’exécution. |
-| StackAI | Résumés, mots-clés et RAG multi-documents avec citations ; recherche lexicale ou sémantique, historique privé. |
-| StackCollab | Partage nominatif, commentaires, coédition de brouillons avec synchronisation, historique et conflits. |
-| StackLearn | Création de formations et de QCM, catalogue publié, scores par apprenant. |
-
-Les modules sont inclus dans la même image, activables individuellement avec `STACKBRIDGE_MODULES`. Les documents et les résultats persistent en base. La suite prend en charge les comptes Django, OIDC/Keycloak (Authorization Code + PKCE), le fallback local, les certificats internes et les reverse proxies.
-
-**Migration majeure :** les comptes Flask ne sont pas migrés automatiquement. Si vous avez déjà déployé StackBridge, consultez [la procédure Django et migration](docs/DJANGO.md) avant de remplacer l'image. Le cache Flask n'est pas récupérable comme base de documents. Ne supprimez pas les volumes ni les clés existants.
+| StackFlow | Exécute des validations, des conditions et des analyses sur une page BookStack. |
+| StackAI | Résume une page ou répond à une question sur plusieurs pages avec les sources. |
+| StackCollab | Affiche les discussions de BookStack et publie des commentaires ou réponses avec un jeton personnel. |
+| StackLearn | Génère un cours et un QCM depuis une page BookStack. Le créateur peut publier le cours après relecture. |
 
 ## Installation Docker
 
-Prérequis : Docker Compose v2, port 5050 libre, accès à BookStack et aux services OIDC/IA si utilisés.
+Prérequis · Docker Compose v2, port 5050 disponible et accès à BookStack. Ajoutez un fournisseur OpenAI-compatible si vous souhaitez utiliser l’IA.
 
 ```bash
 git clone https://github.com/odi2050/stackbridge.git
 cd stackbridge
 docker pull odi2050/stackbridge:latest
-# Installation neuve uniquement : génère .env sans lancer le serveur ni remplacer un fichier existant.
 docker run --rm --entrypoint python -v "$PWD:/config" odi2050/stackbridge:latest /app/scripts/setup_env.py --output /config/.env
 ```
 
-Modifiez `.env` :
-```dotenv
-DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,192.168.1.100
-STACKBRIDGE_MODULES=flow,ai,collab,learn
-```
-
-Adaptez l'adresse réseau (sans schéma ni port). Pour HTTPS et un reverse proxy, voir [le guide de configuration](docs/CONFIGURATION.md).
+Le générateur refuse de remplacer un fichier `.env` existant. Ajustez `DJANGO_ALLOWED_HOSTS` pour inclure le nom ou l’adresse utilisée par les navigateurs, puis démarrez le socle.
 
 ```bash
 docker compose up -d
 docker compose exec stackbridge python manage.py createsuperuser
-docker compose ps
 ```
 
-Ouvrez `http://ADRESSE_DU_SERVEUR:5050`. L'administration technique se trouve sur `/admin`, et la gestion des comptes sur `/gestion/`. Configurez BookStack, OIDC et le fournisseur IA dans l'administration.
+Ouvrez `http://ADRESSE_DU_SERVEUR:5050`. Configurez la connexion BookStack et, si nécessaire, OIDC et l’IA dans **Paramètres**. Utilisez **Comptes et droits** pour définir les permissions des utilisateurs et des groupes.
 
-### Mise à jour d'une installation Django existante
+## Installer les modules souhaités
 
-Sauvegardez le répertoire de données complet (base SQLite, settings.json, .settings.key), les logs si utiles et `.env` ; arrêtez le conteneur pendant la copie de la base. Pour reprendre l'instance Django de test sur le port 5051, configurez :
+Chaque module est publié à part. Installez uniquement ceux que vous utilisez et gardez leur version identique à celle du socle. Exemple avec StackFlow et StackCollab.
+
+```bash
+scripts/install-module.sh flow 2.2.0
+scripts/install-module.sh collab 2.2.0
+```
 
 ```dotenv
-STACKBRIDGE_PORT=5051
-STACKBRIDGE_CONTAINER_NAME=stackbridge-django
-STACKBRIDGE_DATA_PATH=./data-django
-STACKBRIDGE_LOG_PATH=./logs-django
+APP_VERSION=2.2.0
+STACKBRIDGE_MODULES=flow,collab
 ```
 
-Conservez SECRET_KEY et SETTINGS_ENCRYPTION_KEY existants. Ne réexécutez pas le générateur. Après récupération de la nouvelle version du compose :
+```bash
+docker compose up -d --force-recreate
+```
+
+`STACKBRIDGE_MODULE_PATH` définit le dossier monté en lecture seule dans le conteneur. Si vous personnalisez ce chemin, exportez la même valeur pour le script d’installation et renseignez-la dans `.env`. Une liste `STACKBRIDGE_MODULES` vide désactive les modules. Attribuez ensuite la permission de chaque module aux groupes concernés. Pour interroger BookStack, utilisez un jeton API personnel ou configurez un jeton de lecture partagé distinct du jeton d’import.
+
+## Mettre à jour une instance existante
+
+Arrêtez l’ancien conteneur et sauvegardez le volume de données, les journaux si nécessaires et `.env`. Récupérez le nouveau Compose pour ajouter le montage des modules. Conservez `SECRET_KEY`, la clé des paramètres et le chemin du volume. Pour une installation de test sur 5051, conservez vos valeurs `STACKBRIDGE_PORT`, `STACKBRIDGE_CONTAINER_NAME`, `STACKBRIDGE_DATA_PATH` et `STACKBRIDGE_LOG_PATH`.
 
 ```bash
 docker compose pull
@@ -61,58 +59,33 @@ docker compose up -d
 docker compose logs -f stackbridge
 ```
 
-Les migrations s'appliquent automatiquement au démarrage. Pour figer une version, définir `APP_VERSION=2.1.0` dans .env ; par défaut le tag reste `latest`.
+Les migrations s’appliquent au démarrage. Sur une installation 2.1, installez les modules souhaités et attribuez leurs droits pour faire réapparaître les menus. Les modèles StackFlow existants sont réutilisables sur les pages BookStack. Les autres données des parcours de la 2.1 restent dans la sauvegarde et dans la base selon votre politique de conservation. Pour une migration depuis Flask 1.x, suivez le [guide de migration](docs/DJANGO.md).
 
-### Installation sans Internet
+## Déployer hors ligne
 
-Sur une machine connectée :
+Sur une machine connectée, téléchargez et exportez le socle et les seuls modules sélectionnés. Choisissez des images qui correspondent à l’architecture du serveur, par exemple `linux/amd64`.
+
 ```bash
-docker pull odi2050/stackbridge:latest
-docker save -o stackbridge-latest.tar odi2050/stackbridge:latest
+docker pull --platform linux/amd64 odi2050/stackbridge:2.2.0
+docker pull --platform linux/amd64 odi2050/stackbridge:flow-2.2.0
+docker save -o stackbridge-2.2.0.tar odi2050/stackbridge:2.2.0 odi2050/stackbridge:flow-2.2.0
 ```
-Transférez le TAR, le compose et les certificats CA publics éventuels. Sur le serveur isolé :
+
+Transférez le TAR, le compose, le script d’installation et les certificats CA internes éventuels. Sur le serveur isolé, configurez `APP_VERSION=2.2.0` et `STACKBRIDGE_MODULES=flow` dans `.env`, puis exécutez les commandes suivantes.
+
 ```bash
-docker load -i stackbridge-latest.tar
+docker load -i stackbridge-2.2.0.tar
+scripts/install-module.sh flow 2.2.0
 docker compose up -d --pull never
 ```
-Créez la configuration et le superutilisateur comme ci-dessus s'il s'agit d'une installation neuve. Aucun CDN ni service externe n'est nécessaire ; les appels API ciblent vos services configurés.
 
-## Activer la recherche sémantique StackAI
+## Documentation et développement
 
-Le RAG multi-documents fonctionne immédiatement en mode lexical BM25. Pour ajouter les embeddings, déclarez un modèle compatible OpenAI dans `.env` :
-
-```dotenv
-RAG_EMBEDDING_URL=http://serveur-embeddings:11434/v1
-RAG_EMBEDDING_MODEL=nomic-embed-text
-RAG_EMBEDDING_API_KEY=
-```
-
-L'adresse est un exemple : le fournisseur/model doit être déployé et accessible depuis Docker. En production, utiliser HTTPS et les certificats adaptés. Réindexez vos documents après modification du modèle d'embeddings. Le LLM de génération reste celui configuré dans Administration. La clé du modèle de chat n'est pas transmise à un autre fournisseur.
-
-## Activer ou désactiver les outils
-
-Dans .env, la liste `STACKBRIDGE_MODULES=flow,ai,collab,learn` contrôle les quatre outils. Par exemple `STACKBRIDGE_MODULES=flow,collab` masque et bloque les deux autres outils côté serveur. Une valeur vide désactive les quatre. Les données existantes sont conservées. Recréez le conteneur avec `docker compose up -d --force-recreate`.
-
-- [Guide des modules](docs/MODULES.md)
+- [Modules, droits et sources BookStack](docs/MODULES.md)
 - [Configuration BookStack, OIDC, IA et PKI](docs/CONFIGURATION.md)
-- [Migration et exploitation Django](docs/DJANGO.md)
-- [Changelog](CHANGELOG.md)
+- [Migration et conservation](docs/DJANGO.md)
+- [Historique des versions](CHANGELOG.md)
 
-## Développement
+Le compose de développement inclut les modules du dépôt et utilise le port 5051. Pour exécuter StackBridge sans Docker, installez les dépendances Python et Tesseract, appliquez les migrations, puis lancez `python manage.py runserver` dans un environnement de développement. Exécutez `DJANGO_DEBUG=true python manage.py test workspace` et `python -m pytest -q` pour les tests backend.
 
-```bash
-cp .env.example .env
-# Remplacer SECRET_KEY et ajouter l'adresse hôte dans DJANGO_ALLOWED_HOSTS.
-docker compose -f docker-compose.dev.yml up -d --build
-docker compose -f docker-compose.dev.yml exec stackbridge python manage.py createsuperuser
-```
-
-Le compose de développement utilise 5051 et des volumes dédiés. Pour exécuter sans Docker, installer les dépendances Python et système (Tesseract, Pandoc, LibreOffice), puis `python manage.py migrate` et `python manage.py runserver` dans un environnement de développement configuré.
-
-Tests : `DJANGO_DEBUG=true python manage.py test workspace` et `python -m pytest -q` (tests historiques des services/Flask). CI : contrôles de migrations, tests Django, scénarios navigateur Playwright, build et publication Docker multiarchitecture.
-
-## Sécurité
-
-En production, conserver OIDC/IA/BookStack sous HTTPS, la vérification TLS activée et les paramètres de proxy réservés au proxy de confiance. Restreindre l'accès au port backend, aux données et aux sauvegardes. Le stockage des contenus est en clair dans SQLite ; les secrets de configuration sont chiffrés par Fernet. Pour les données sensibles, chiffrer le stockage et appliquer une politique de rétention. Seuls les comptes existants explicitement invités accèdent aux discussions privées ; les formations publiées sont visibles de tous les comptes de l'instance.
-
-Licence : MIT.
+Licence MIT.

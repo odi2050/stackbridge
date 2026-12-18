@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ course.title }} — StackLearn{% endblock %}
 {% block content %}
+{% if source_page %}<p><a href="{{ source_page.url }}">Source BookStack · {{ source_page.name }}</a></p>{% endif %}
 <a href="{% url 'stacklearn' %}">← Catalogue</a>
-<header class="list-header"><div><h1>{{ course.title }}</h1>{% if last %}<p>Dernier résultat : {{ last.score }}/{{ last.total }}</p>{% endif %}</div>{% if can_manage %}<form method="post">{% csrf_token %}{% if course.published %}<button class="secondary" name="action" value="unpublish">Retirer du catalogue</button>{% else %}<button class="primary" name="action" value="publish">Publier à tous les comptes</button>{% endif %}</form>{% endif %}</header>
+<header class="list-header"><div><h1>{{ course.title }}</h1>{% if last %}<p>Dernier résultat : {{ last.score }}/{{ last.total }}</p>{% endif %}</div>{% if can_manage %}<form method="post">{% csrf_token %}{% if course.published %}<button class="secondary" name="action" value="unpublish">Retirer du catalogue</button>{% else %}<button class="primary" name="action" value="publish">Publier le cours</button>{% endif %}</form>{% endif %}</header>
 <article class="module-panel"><h2>Cours</h2><div class="module-prose">{{ course.lesson }}</div></article>
 <h2 class="module-heading">QCM</h2>
 <form method="post" class="module-stack">{% csrf_token %}<input type="hidden" name="action" value="quiz">

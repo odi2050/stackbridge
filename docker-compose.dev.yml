@@ -1,6 +1,8 @@
 services:
   stackbridge:
-    build: .
+    build:
+      context: .
+      target: development
     image: "stackbridge:django-dev"
     container_name: stackbridge-django
     ports:
@@ -15,7 +17,7 @@ services:
       TEMP_TTL_MINUTES: "${TEMP_TTL_MINUTES:-120}"
       CACHE_MAX_ITEMS: "${CACHE_MAX_ITEMS:-200}"
       OIDC_FALLBACK_WINDOW_SECONDS: "${OIDC_FALLBACK_WINDOW_SECONDS:-600}"
-      STACKBRIDGE_VERSION: "${APP_VERSION:-latest}"
+      STACKBRIDGE_VERSION: "${APP_VERSION:-2.2.0}"
       SECRET_KEY: "${SECRET_KEY:?Définissez SECRET_KEY dans le fichier .env}"
       SETTINGS_ENCRYPTION_KEY: "${SETTINGS_ENCRYPTION_KEY:-}"
       SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-false}"

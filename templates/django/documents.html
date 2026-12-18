@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Mes documents — StackBridge{% endblock %}
+{% block title %}Mes documents · {{ app_name }}{% endblock %}
 {% block content %}
 <header class="list-header"><div><h1>Mes documents</h1><p>Reprenez vos documents convertis, même après une déconnexion.</p></div><a class="primary button-link" href="{% url 'home' %}">Nouvel import</a></header>
 <form class="filter-form" method="get"><input name="q" value="{{ query }}" placeholder="Rechercher un document" aria-label="Rechercher"><button class="secondary">Rechercher</button></form>

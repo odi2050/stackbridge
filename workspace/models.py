@@ -14,10 +14,22 @@ class Document(models.Model):
     revisions = models.JSONField(default=list)
     size_bytes = models.PositiveBigIntegerField(default=0)
     preferred_version = models.CharField(max_length=10, default="original", choices=[("original", "Originale"), ("ai", "IA")])
+    expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    import_session = models.CharField(max_length=64, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     class Meta:
         ordering = ["-updated_at"]
+        permissions = [
+            ("administer_stackbridge", "Administrer StackBridge"),
+            ("use_import", "Utiliser l’import"),
+            ("use_archive", "Consulter les documents conservés"),
+            ("use_history", "Consulter l’historique des imports"),
+            ("use_flow", "Utiliser StackFlow"),
+            ("use_ai", "Utiliser StackAI"),
+            ("use_collab", "Utiliser StackCollab"),
+            ("use_learn", "Utiliser StackLearn"),
+        ]
         indexes = [models.Index(fields=["owner", "-updated_at"])]
     def __str__(self):
         return self.title
@@ -48,7 +60,9 @@ class Workflow(models.Model):
 
 class WorkflowRun(models.Model):
     workflow = models.ForeignKey(Workflow, on_delete=models.CASCADE)
-    document = models.ForeignKey(Document, on_delete=models.CASCADE)
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, null=True, blank=True)
+    bookstack_page_id = models.PositiveBigIntegerField(null=True, blank=True)
+    bookstack_instance = models.CharField(max_length=64, blank=True)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     steps = models.JSONField(default=list)
     graph = models.JSONField(default=dict, blank=True)
@@ -106,6 +120,8 @@ class Course(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     title = models.CharField(max_length=150)
     lesson = models.TextField()
+    bookstack_page_id = models.PositiveBigIntegerField(null=True, blank=True)
+    bookstack_instance = models.CharField(max_length=64, blank=True)
     questions = models.JSONField(default=list)
     published = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)

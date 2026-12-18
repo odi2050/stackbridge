@@ -105,7 +105,8 @@ $('save').onclick = async () => {
     'bookstack_url', 'token_id', 'token_secret', 'ai_url', 'ai_model',
     'ai_api_key', 'ai_chunk_tokens', 'ai_parallel_chunks', 'ai_endpoint',
     'ai_request_json', 'ai_response_path', 'oidc_issuer', 'oidc_client_id',
-    'oidc_client_secret', 'oidc_scopes', 'oidc_display_name'
+    'oidc_client_secret', 'oidc_scopes', 'oidc_display_name', 'oidc_admin_role',
+    'instance_name', 'retention_days', 'module_token_id', 'module_token_secret'
   ];
   const body = Object.fromEntries(fields.map(id => [id, $(id).value]));
   body.ai_custom_enabled = $('ai_custom_enabled').checked;
@@ -113,6 +114,8 @@ $('save').onclick = async () => {
   body.verify_tls = $('verify_tls').checked;
   body.debug_logs = $('debug_logs').checked;
   body.oidc_enabled = $('oidc_enabled').checked;
+  body.retain_documents = $('retain_documents').checked;
+  body.restrict_core = $('restrict_core').checked;
   body.oidc_local_fallback = $('oidc_local_fallback').checked;
   try {
     const data = await jsonRequest('/api/admin/settings', {
@@ -126,6 +129,8 @@ $('save').onclick = async () => {
     $('token_secret').value = '';
     $('ai_api_key').value = '';
     $('oidc_client_secret').value = '';
+    $('module_token_secret').value = '';
+    document.querySelectorAll('.stitch-brand strong').forEach(element => { element.textContent = data.settings.instance_name || 'StackBridge'; });
   } catch (error) {
     $('result').textContent = 'Erreur : ' + error.message;
     $('result').className = 'error-text';
@@ -175,7 +180,7 @@ $('refresh-logs').onclick = async () => {
   }
 };
 
-$('change-password').onclick = async () => {
+if ($('change-password')) $('change-password').onclick = async () => {
   const result = $('password-result');
   const body = {
     current_password: $('current_password').value,
@@ -206,3 +211,6 @@ $('change-password').onclick = async () => {
     result.className = 'error-text';
   }
 };
+
+$('retain_documents').onchange = () => { $('retention-period').hidden = !$('retain_documents').checked; };
+$('retain_documents').onchange();

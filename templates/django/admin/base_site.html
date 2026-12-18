@@ -1,0 +1,6 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ title }} · {{ app_name }}{% endblock %}
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}">{% if app_has_logo %}<img src="{% url 'brand_logo' %}" width="32" height="32" alt="">{% endif %} {{ app_name }} · Comptes et droits</a></div>
+{% endblock %}
+{% block nav-global %}<a href="{% url 'admin' %}">Paramètres de l’application</a>{% endblock %}

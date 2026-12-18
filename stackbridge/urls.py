@@ -1,24 +1,40 @@
+from importlib import import_module
+
+from django.conf import settings
 from django.contrib import admin
+from django.http import Http404
 from django.urls import path
-from workspace import views, module_views, advanced_views
+from workspace import views
+
+
+def tool(module, handler=None, *, legacy=None, advanced=False):
+    def dispatch(request, *args, **kwargs):
+        if settings.STACKBRIDGE_LEGACY_TOOLS and legacy and module in settings.STACKBRIDGE_MODULES:
+            legacy_module = "advanced_views" if advanced else "module_views"
+            return getattr(import_module(f"workspace.{legacy_module}"), legacy)(request, *args, **kwargs)
+        if not handler or module not in settings.STACKBRIDGE_MODULES:
+            raise Http404
+        return getattr(import_module(f"stackbridge_addons.{module}.views"), handler)(request, *args, **kwargs)
+    return dispatch
+
 
 urlpatterns = [
     path("", views.home, name="home"),
     path("documents/", views.documents, name="documents"),
     path("documents/<uuid:key>/delete", views.delete_document, name="delete_document"),
-    path("flow/", module_views.flow, name="stackflow"),
-    path("flow/builder/", module_views.flow_builder, name="stackflow_builder"),
-    path("flow/builder/<int:pk>/", module_views.flow_builder, name="stackflow_builder_edit"),
-    path("flow/<int:pk>/step", module_views.flow_step, name="stackflow_step"),
-    path("intelligence/", module_views.ai, name="stackai"),
-    path("intelligence/rag/", advanced_views.rag_workspace, name="stackai_rag"),
-    path("intelligence/rag/<int:pk>/", advanced_views.rag_result, name="stackai_rag_result"),
-    path("collaboration/", module_views.collab, name="stackcollab"),
-    path("collaboration/<uuid:key>/", module_views.collab_doc, name="stackcollab_doc"),
-    path("collaboration/<uuid:key>/editor/", advanced_views.draft_editor, name="stackcollab_editor"),
-    path("collaboration/<uuid:key>/sync", advanced_views.draft_sync, name="stackcollab_sync"),
-    path("learn/", module_views.learn, name="stacklearn"),
-    path("learn/<int:pk>/", module_views.course_detail, name="stacklearn_course"),
+    path("flow/", tool("flow", "index", legacy="flow"), name="stackflow"),
+    path("flow/builder/", tool("flow", "builder", legacy="flow_builder"), name="stackflow_builder"),
+    path("flow/builder/<int:pk>/", tool("flow", "builder", legacy="flow_builder"), name="stackflow_builder_edit"),
+    path("flow/<int:pk>/step", tool("flow", "step", legacy="flow_step"), name="stackflow_step"),
+    path("intelligence/", tool("ai", "index", legacy="ai"), name="stackai"),
+    path("intelligence/rag/", tool("ai", legacy="rag_workspace", advanced=True), name="stackai_rag"),
+    path("intelligence/rag/<int:pk>/", tool("ai", legacy="rag_result", advanced=True), name="stackai_rag_result"),
+    path("collaboration/", tool("collab", "index", legacy="collab"), name="stackcollab"),
+    path("collaboration/<uuid:key>/", tool("collab", legacy="collab_doc"), name="stackcollab_doc"),
+    path("collaboration/<uuid:key>/editor/", tool("collab", legacy="draft_editor", advanced=True), name="stackcollab_editor"),
+    path("collaboration/<uuid:key>/sync", tool("collab", legacy="draft_sync", advanced=True), name="stackcollab_sync"),
+    path("learn/", tool("learn", "index", legacy="learn"), name="stacklearn"),
+    path("learn/<int:pk>/", tool("learn", "detail", legacy="course_detail"), name="stacklearn_course"),
     path("history/", views.history, name="history"),
     path("auth/login", views.user_login, name="user_login"),
     path("auth/oidc/login", views.oidc_login, name="oidc_login"),
@@ -28,6 +44,8 @@ urlpatterns = [
     path("admin/login", views.user_login, name="admin_login"),
     path("admin/logout", views.user_logout, name="admin_logout"),
     path("gestion/", admin.site.urls),
+    path("brand/logo.png", views.brand_logo, name="brand_logo"),
+    path("admin/brand", views.update_logo, name="update_logo"),
     path("api/version", views.version_info),
     path("api/health", views.health),
     path("api/settings", views.public_settings),

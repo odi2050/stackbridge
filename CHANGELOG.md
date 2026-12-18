@@ -2,6 +2,14 @@
 
 Toutes les modifications importantes de StackBridge sont documentées ici. Le projet suit [Semantic Versioning](https://semver.org/lang/fr/) et le format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [2.2.0] - 2026-12-18
+
+- Import simplifié, livres chargés à l’ouverture, prévisualisation et publication harmonisées, options avancées repliées.
+- Nom et logo configurables, conservation personnalisable et purge automatique des documents convertis.
+- Permissions sur les modules et le socle, équivalence administrateur OIDC et administrateur local via un rôle explicite.
+- StackFlow, StackAI, StackCollab et StackLearn exploitent les pages et les discussions de BookStack.
+- Images facultatives par module et socle allégé. Les migrations sont additives. Pour une mise à niveau, utilisez le nouveau Compose et attribuez les droits des modules souhaités.
+
 ## [2.1.0] - 2026-12-17
 
 - StackFlow : éditeur visuel de graphes par glisser-déposer avec connexions, branches, conditions, validations humaines, blocs IA, exécutions figées et reprise des erreurs.

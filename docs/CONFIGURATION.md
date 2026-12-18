@@ -6,16 +6,7 @@ Ce document décrit les fonctions principales de StackBridge et leur configurati
 
 StackBridge convertit des documents DOCX, PDF, Markdown, HTML et TXT avant de les importer dans BookStack. Les archives ZIP peuvent conserver une arborescence de dossiers qui devient une structure de chapitres BookStack.
 
-Le flux conseillé est :
-
-1. choisir l'identité BookStack utilisée pour l'import ;
-2. charger le livre de destination ;
-3. déposer ou sélectionner les documents ;
-4. analyser les documents ;
-5. contrôler la prévisualisation et télécharger si nécessaire la version IA ;
-6. appliquer éventuellement l'amélioration IA puis demander des révisions par commentaires ;
-7. choisir la version originale ou IA de chaque document ;
-8. importer les pages sélectionnées.
+Dès l’ouverture de l’importateur, StackBridge charge les livres de la connexion par défaut. Déposez les fichiers, préparez-les, puis ouvrez **Aperçu** pour vérifier la version sélectionnée. Choisissez le livre de destination et publiez les pages cochées. Les réglages de conversion, les actions groupées et le jeton personnel se trouvent dans des panneaux dépliants.
 
 ## 2. Connexion BookStack administrateur
 
@@ -31,7 +22,7 @@ Le compte BookStack associé au token doit avoir les permissions nécessaires po
 
 ## 3. Token BookStack personnel et traçabilité
 
-Dans l'importateur, l'utilisateur peut activer **Utiliser mon token API BookStack personnel**.
+Dans l’importateur, ouvrez **Utiliser mon jeton BookStack** dans le panneau de publication.
 
 Dans BookStack :
 
@@ -41,13 +32,15 @@ Dans BookStack :
 4. créer un token dans **API Tokens**, par exemple `StackBridge` ;
 5. choisir une expiration adaptée ;
 6. copier immédiatement le **Token ID** et le **Token Secret** ;
-7. saisir ces deux valeurs dans StackBridge puis cliquer sur **Charger les livres**.
+7. saisir ces deux valeurs dans StackBridge puis cliquer sur **Charger mes livres**.
 
 BookStack n'affiche le secret qu'à la création. Si la section API Tokens n'est pas visible, le rôle de l'utilisateur doit recevoir la permission **Access System API**.
 
 Les appels API BookStack héritent des permissions de l'utilisateur propriétaire du token. L'utilisation d'un token personnel permet donc à BookStack d'attribuer les créations au compte correspondant.
 
 Les identifiants personnels saisis dans l'importateur ne remplacent pas la configuration administrateur enregistrée.
+
+Pour les modules, connectez le jeton dans le sélecteur BookStack. L’administration peut définir un **Jeton de lecture partagé pour les modules**, avec un compte dédié et des permissions de lecture. Ce jeton est indépendant de la connexion utilisée par défaut pour publier. Voir [les règles d’accès par module](MODULES.md).
 
 ## 4. OIDC / Keycloak
 
@@ -90,6 +83,12 @@ https://bookstack.exemple.fr/import-document/auth/oidc/callback
 L'URI exacte est affichée dans **Administration > Authentification OIDC / Keycloak**. Utilisez cette valeur dans Keycloak.
 
 Les claims `sub`, `name`/`preferred_username` et `email` sont utilisés pour identifier et afficher l'utilisateur. `sub` est l'identifiant OIDC stable de référence.
+
+### Administrateurs et groupes
+
+Renseignez **Rôle ou groupe OIDC administrateur** avec le nom exact reçu dans le jeton d’identité signé. Avec un mapper Keycloak de type Group Membership, incluez le claim `groups` dans l’ID token. Si le mapper inclut le chemin complet, renseignez par exemple `/StackBridge-Admins`. StackBridge accepte aussi `roles`, `realm_access.roles` et `resource_access.<client-id>.roles` lorsque le mapper les ajoute à l’ID token. Reconnectez-vous après un changement d’appartenance dans Keycloak. Ce rôle dispose des mêmes droits que le superutilisateur local, y compris sur **Comptes et droits**.
+
+L’administrateur peut aussi attribuer la permission **Administrer StackBridge** à un compte ou à un groupe dans **Comptes et droits**. Pour contrôler le menu principal par rôle, activez **Restreindre aussi l’import, les documents et l’historique** puis attribuez les trois permissions correspondantes. Les permissions propres aux modules s’appliquent à chaque accès.
 
 ### OIDC StackBridge et OIDC BookStack
 
@@ -260,3 +259,9 @@ Les logs permettent notamment de suivre les conversions, OCR, appels IA, connexi
 ## Modules complémentaires
 
 Voir [le guide des modules](MODULES.md) pour StackFlow, StackAI, StackCollab et StackLearn.
+
+## Apparence et conservation
+
+Dans **Paramètres > Apparence et conservation**, choisissez le nom affiché sur la connexion et dans la navigation. Téléversez un logo PNG, JPEG ou WebP de 2 Mo maximum. StackBridge stocke une copie PNG de 512 pixels maximum de côté dans le volume de données.
+
+Décochez **Conserver les documents convertis** pour ne créer que des documents temporaires liés à la session d’import. Ils disparaissent après publication réussie, à la déconnexion ou à l’expiration de 24 heures. Les archives antérieures sont masquées lorsque la conservation est désactivée. Le réglage en jours permet de purger les archives créées avant l’échéance. Une valeur de 0 conserve les archives sans échéance. L’historique des imports et les pages BookStack ne sont pas supprimés par la purge.

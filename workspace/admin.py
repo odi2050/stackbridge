@@ -13,3 +13,8 @@ class ImportEventAdmin(admin.ModelAdmin):
         return False
     def has_delete_permission(self, request, obj=None):
         return False
+
+admin.site.site_header = "StackBridge"
+admin.site.site_title = "StackBridge"
+admin.site.index_title = "Comptes et droits"
+admin.site.site_url = "/"

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}StackFlow · {{ app_name }}{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>StackFlow</h1><p>Exécutez un workflow sur une page BookStack.</p></div><a class="button-link primary" href="{% url 'stackflow_builder' %}">Créer un workflow</a></header>
+{% include "module_catalog.html" %}
+{% if workflows %}
+<section class="module-panel"><h2>Démarrer un workflow</h2>
+{% if pages %}<form class="module-form" method="post">{% csrf_token %}
+<label for="flow-workflow">Workflow</label><select id="flow-workflow" name="workflow" required>{% for workflow in workflows %}<option value="{{ workflow.pk }}">{{ workflow.name }}</option>{% endfor %}</select>
+<label for="flow-page">Page BookStack</label><select id="flow-page" name="page" required>{% include "source_options.html" %}</select>
+<button class="primary" name="action" value="start">Démarrer</button></form>{% else %}<p>Choisissez un livre contenant une page accessible.</p>{% endif %}
+<details class="advanced-options"><summary>Modifier les workflows</summary><ul class="source-list">{% for workflow in workflows %}<li><a href="{% url 'stackflow_builder_edit' workflow.pk %}">{{ workflow.name }}</a></li>{% endfor %}</ul></details>
+</section>{% endif %}
+{% if runs %}<section class="module-panel"><h2>Exécutions</h2><ul class="source-list">{% for run in runs %}<li><a href="{% url 'stackflow_step' run.pk %}">{{ run.workflow.name }} · page {{ run.bookstack_page_id }}</a><small>{{ run.created_at }}</small></li>{% endfor %}</ul></section>{% endif %}
+{% endblock %}

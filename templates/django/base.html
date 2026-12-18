@@ -3,7 +3,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="stackbridge-base" content="{{ request.META.SCRIPT_NAME }}">
 <meta name="csrf-token" content="{{ csrf_token }}">
-<title>{% block title %}StackBridge{% endblock %}</title>
+<title>{% block title %}{{ app_name }}{% endblock %}</title>
+{% if app_has_logo %}<link rel="icon" href="{% url 'brand_logo' %}">{% endif %}
 <link rel="stylesheet" href="{% static 'style.css' %}">
 <link rel="stylesheet" href="{% static 'uploader.css' %}">
 <link rel="stylesheet" href="{% static 'workflow.css' %}">
@@ -15,11 +16,11 @@
 </head><body>
 <div class="stitch-shell">
 <aside class="stitch-sidebar" id="app-sidebar">
-  <div class="stitch-brand"><span class="stitch-logo">▱</span><strong class="sidebar-label">StackBridge</strong><button type="button" class="icon-button collapse" id="collapse-sidebar" aria-label="Rétracter la navigation" aria-expanded="true">☰</button></div>
+  <div class="stitch-brand">{% include "brand.html" %}<strong class="sidebar-label">{{ app_name }}</strong><button type="button" class="icon-button collapse" id="collapse-sidebar" aria-label="Rétracter la navigation" aria-expanded="true">☰</button></div>
   <nav aria-label="Navigation principale">
-    <a class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'home' %}"><span class="nav-icon">⇧</span><span class="sidebar-label">Nouvel import</span></a>
-    <a class="{% if request.resolver_match.url_name == 'documents' %}active{% endif %}" href="{% url 'documents' %}"><span class="nav-icon">▤</span><span class="sidebar-label">Mes documents</span></a>
-    <a class="{% if request.resolver_match.url_name == 'history' %}active{% endif %}" href="{% url 'history' %}"><span class="nav-icon">◷</span><span class="sidebar-label">Historique des imports</span></a>
+    {% if "import" in enabled_core %}<a class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'home' %}"><span class="nav-icon">⇧</span><span class="sidebar-label">Nouvel import</span></a>{% endif %}
+    {% if retain_documents and "archive" in enabled_core %}<a class="{% if request.resolver_match.url_name == 'documents' %}active{% endif %}" href="{% url 'documents' %}"><span class="nav-icon">▤</span><span class="sidebar-label">Mes documents</span></a>{% endif %}
+    {% if "history" in enabled_core %}<a class="{% if request.resolver_match.url_name == 'history' %}active{% endif %}" href="{% url 'history' %}"><span class="nav-icon">◷</span><span class="sidebar-label">Historique des imports</span></a>{% endif %}
     {% if enabled_modules %}<span class="nav-group sidebar-label">Outils</span>{% endif %}
     {% if 'flow' in enabled_modules %}<a href="{% url 'stackflow' %}" class="{% if 'stackflow' in request.resolver_match.url_name %}active{% endif %}"><span class="nav-icon">⇄</span><span class="sidebar-label">StackFlow</span></a>{% endif %}
     {% if 'ai' in enabled_modules %}<a href="{% url 'stackai' %}" class="{% if 'stackai' in request.resolver_match.url_name %}active{% endif %}"><span class="nav-icon">✳</span><span class="sidebar-label">StackAI</span></a>{% endif %}
@@ -31,7 +32,7 @@
     <div class="service-info sidebar-label"><span class="status-dot {% if bookstack_configured %}configured{% endif %}"></span>BookStack : {% if bookstack_configured %}configuré{% else %}non configuré{% endif %}<br><span class="status-dot {% if ai_configured %}configured{% endif %}"></span>IA : {% if ai_configured %}configurée{% else %}non configurée{% endif %}</div>
     <div class="profile"><div class="avatar">{{ request.user.get_username|first|upper }}</div><div class="sidebar-label"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{% if request.user.is_staff %}Administrateur{% else %}Utilisateur{% endif %}</small></div><button class="icon-button" id="toggle-theme" type="button" aria-label="Changer le thème">◐</button></div>
     <form method="post" action="{% url 'user_logout' %}">{% csrf_token %}<button class="signout sidebar-label" type="submit">Se déconnecter</button></form>
-    <small class="sidebar-label">v{{ app_version }} · Django</small>
+    <small class="sidebar-label">v{{ app_version }}</small>
   </div>
 </aside>
 <main class="stitch-main {% block main_class %}{% endblock %}">{% if messages %}{% for message in messages %}<div class="module-message {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}{% endif %}{% block content %}{% endblock %}</main>

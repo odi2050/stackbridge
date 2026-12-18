@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head"><div><h1>{{ app_name }}</h1></div></header>
+{% if not enabled_modules and not enabled_core %}<p>Aucun espace n’est associé à vos droits.</p>{% endif %}
+{% endblock %}

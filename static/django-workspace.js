@@ -95,7 +95,11 @@ async function api(url, options = {}, label = 'Traitement en cours', detail = 'V
     options.headers.set("X-CSRFToken", csrf);
     const response = await fetch(appUrl(url), options);
     const data = await response.json();
-    if (!response.ok || data.success === false) throw new Error(data.message || 'Erreur serveur');
+    if (!response.ok || data.success === false) {
+      const error = new Error(data.message || 'Erreur serveur');
+      error.results = data.results || [];
+      throw error;
+    }
     done();
     return data;
   } catch (error) {
@@ -104,76 +108,91 @@ async function api(url, options = {}, label = 'Traitement en cours', detail = 'V
   }
 }
 
-const stepLinks = [...document.querySelectorAll('.step[data-target]')];
-const workflowSections = stepLinks.map(link => $(link.dataset.target)).filter(Boolean);
+let bookstackConfigured = false;
+let bookRequest = 0;
 
-function setActiveStep(id) {
-  stepLinks.forEach(link => link.classList.toggle('active', link.dataset.target === id));
+function selectBooks(books) {
+  const select = $('book');
+  select.replaceChildren(new Option(books.length ? 'Choisir un livre' : 'Aucun livre accessible', ''));
+  books.forEach(book => select.add(new Option(book.name, String(book.id))));
+  select.disabled = !books.length;
+  updatePublish();
 }
 
-stepLinks.forEach(link => link.addEventListener('click', event => {
-  const section = $(link.dataset.target);
-  if (!section) return;
-  event.preventDefault();
-  section.scrollIntoView({behavior: 'smooth', block: 'start'});
-  history.replaceState(null, '', '#' + link.dataset.target);
-  setActiveStep(link.dataset.target);
-}));
+function updatePublish() {
+  $('import').disabled = !$('book').value || !docs.some(item => item.selected);
+}
 
-if ('IntersectionObserver' in window) {
-  const observer = new IntersectionObserver(entries => {
-    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-    if (visible) setActiveStep(visible.target.id);
-  }, {rootMargin: '-20% 0px -55% 0px', threshold: [0.05, .25, .6]});
-  workflowSections.forEach(section => observer.observe(section));
+async function loadBooks() {
+  const ticket = ++bookRequest;
+  const personal = $('personal-auth').checked;
+  selectBooks([]);
+  $('retry-books').hidden = true;
+  if (!personal && !bookstackConfigured) {
+    $('books-status').textContent = 'Aucune connexion BookStack par défaut. Utilisez votre jeton personnel.';
+    return;
+  }
+  if (!validateCredentials()) return;
+  $('books-status').textContent = 'Chargement des livres BookStack…';
+  try {
+    const response = await fetch(appUrl('/api/books'), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+      body: JSON.stringify(cfg())
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.message || 'Impossible de charger les livres.');
+    if (ticket !== bookRequest) return;
+    selectBooks(data.books);
+    $('books-status').textContent = data.books.length ? '' : 'Aucun livre accessible avec ce jeton.';
+  } catch (error) {
+    if (ticket !== bookRequest) return;
+    $('books-status').textContent = error.message;
+    $('retry-books').hidden = false;
+  }
 }
 
 fetch(appUrl('/api/settings'))
   .then(response => response.json())
   .then(data => {
-    const bookstack = data.configured.bookstack;
+    bookstackConfigured = data.configured.bookstack;
     aiConfigured = data.configured.ai;
-    $('bookstack-state').textContent = bookstack ? 'Configuré' : 'Configuration requise';
-    $('bookstack-state').classList.toggle('ready', bookstack);
     $('ai-state').textContent = aiConfigured ? 'IA disponible' : 'IA non configurée';
     $('ai-state').classList.toggle('ready', aiConfigured);
     $('aion').disabled = !aiConfigured;
     $('aion').checked = aiConfigured;
-    $('connect').disabled = !bookstack;
-    updateBulkControls();
+    render();
+    if (!$('personal-auth').checked) loadBooks();
   })
-  .catch(error => notify('Impossible de charger la configuration : ' + error.message));
+  .catch(() => { $('books-status').textContent = 'Impossible de charger la configuration.'; });
 
 $('personal-auth').onchange = () => {
   const enabled = $('personal-auth').checked;
   $('personal-auth-fields').hidden = !enabled;
-  $('connect').disabled = enabled ? false : !$('bookstack-state').classList.contains('ready');
-  $('book').innerHTML = '<option value="">Chargez les livres avec cette connexion…</option>';
-  $('status').textContent = enabled ? 'Token personnel à vérifier' : 'Hors connexion';
-  $('status').classList.remove('ready');
-  if (!enabled) {
+  if (enabled) {
+    bookRequest++;
+    selectBooks([]);
+    $('retry-books').hidden = true;
+    $('books-status').textContent = 'Renseignez votre jeton pour charger vos livres.';
+  } else {
     $('user-token-id').value = '';
     $('user-token-secret').value = '';
+    loadBooks();
   }
 };
 
-$('connect').onclick = async () => {
-  if (!validateCredentials()) return;
-  try {
-    const data = await api('/api/books', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
-      body: JSON.stringify(cfg())
-    }, 'Connexion à BookStack', $('personal-auth').checked ? 'Vérification de votre token personnel' : 'Chargement des livres disponibles');
-    $('book').innerHTML = '<option value="">Sélectionner un livre…</option>' +
-      data.books.map(book => `<option value="${book.id}">${esc(book.name)}</option>`).join('');
-    $('status').textContent = $('personal-auth').checked ? '● Connecté avec mon token' : '● Connecté';
-    $('status').classList.add('ready');
-    notify($('personal-auth').checked ? 'Token personnel BookStack validé' : 'Connexion à BookStack réussie', 'success');
-  } catch (error) {
-    notify(error.message);
-  }
-};
+for (const id of ['user-token-id', 'user-token-secret']) {
+  $(id).addEventListener('input', () => {
+    bookRequest++;
+    selectBooks([]);
+    $('retry-books').hidden = true;
+    $('books-status').textContent = 'Chargez vos livres avec ce jeton.';
+  });
+}
+
+$('connect').onclick = loadBooks;
+$('retry-books').onclick = loadBooks;
+$('book').onchange = updatePublish;
 
 function selectedFiles() {
   return droppedFiles ? [...droppedFiles] : [...$('files').files];
@@ -286,7 +305,6 @@ $('analyze').onclick = () => {
       done();
       notify(`${docs.length} document(s) analysé(s)`, 'success');
       $('review').scrollIntoView({behavior: 'smooth', block: 'start'});
-      setActiveStep('review');
     } catch (error) {
       fail();
       notify(error.message);
@@ -307,17 +325,18 @@ function render() {
   $('doc-count').textContent = `${docs.length} document${docs.length > 1 ? 's' : ''}`;
   $('items').innerHTML = docs.length ? docs.map((item, index) => `
     <div class="item">
-      <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="docs[${index}].selected=this.checked">
+      <input type="checkbox" ${item.selected ? 'checked' : ''} aria-label="Sélectionner ${esc(item.title)}" onchange="docs[${index}].selected=this.checked;updatePublish()">
       <div class="file-icon">${esc(item.file.split('.').pop().toUpperCase())}</div>
       <div class="grow"><strong>${esc(item.title)}</strong><small>${esc(item.file)}${item.chapter ? ' • Chapitre : ' + esc(item.chapter) : ''}${item.meta.pages ? ' • ' + item.meta.pages + ' pages' : ''} • ${item.meta.images || 0} image(s)${item.meta.ocr ? ' • OCR ' + item.meta.ocr_pages : ''}</small></div>
       <select aria-label="Version à importer" onchange="docs[${index}].version=this.value">
         <option value="original" ${item.version === 'original' ? 'selected' : ''}>Original</option>
         <option value="ai" ${item.ai ? '' : 'disabled'} ${item.version === 'ai' ? 'selected' : ''}>Version IA</option>
       </select>
-      <button class="secondary" onclick="pv(${index})">Aperçu et révision</button>
+      <button class="secondary" onclick="pv(${index})">Aperçu</button>
       ${$('aion').checked ? `<button onclick="doai(${index})">✨ Améliorer</button>` : ''}
     </div>`).join('') : '<div class="empty"><strong>Aucun document analysé</strong></div>';
   updateBulkControls();
+  updatePublish();
 }
 
 function renderRevisionChat(revisions = []) {
@@ -349,6 +368,8 @@ function updateModalActions() {
   const hasAi = Boolean(item.ai);
   $('download-version').hidden = !hasAi;
   $('download-version').href = hasAi ? appUrl(`/api/download/${item.id}?version=ai`) : '#';
+  document.querySelector('.revision-panel').hidden = !hasAi || !aiConfigured;
+  document.querySelector('.tabs button[data-v=ai]').hidden = !hasAi;
   $('revise-ai').disabled = !hasAi || !aiConfigured;
   document.querySelectorAll('.tabs button').forEach(button => button.classList.toggle('active', button.dataset.v === activePreviewVersion));
 }
@@ -496,6 +517,12 @@ $('aion').onchange = () => {
   updateBulkControls();
 };
 
+function removePublished(results) {
+  const published = new Set(results.map(item => item.id));
+  docs = docs.filter(item => !published.has(item.id));
+  render();
+}
+
 $('import').onclick = async () => {
   if (!$('book').value) return notify('Choisissez un livre avant de lancer l’import');
   if (!validateCredentials()) return;
@@ -507,11 +534,13 @@ $('import').onclick = async () => {
       headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
       body: JSON.stringify({...cfg(), items: docs.map(item => ({id: item.id, selected: item.selected, version: item.version}))})
     }, 'Import dans BookStack', `${selected.length} page(s) à créer`);
-    $('result').textContent = `✓ ${data.results.length} page(s) importée(s)`;
+    removePublished(data.results);
+    $('result').textContent = `${data.results.length} page(s) publiée(s) dans BookStack.`;
     $('result').className = 'success';
     notify(`${data.results.length} page(s) importée(s) avec succès`, 'success');
   } catch (error) {
-    $('result').textContent = 'Erreur : ' + error.message;
+    if (error.results?.length) removePublished(error.results);
+    $('result').textContent = error.message;
     $('result').className = 'error-text';
     notify(error.message);
   }

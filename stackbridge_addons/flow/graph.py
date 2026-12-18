@@ -6,7 +6,7 @@ from django.conf import settings
 from django.utils import timezone
 from services import document_ai
 from services.runtime import logger
-from .models import DocumentAnalysis, WorkflowRun
+from workspace.models import DocumentAnalysis, WorkflowRun
 
 TYPES = {"start", "end", "manual", "summary", "keywords", "question", "condition", "decision"}
 AI_TYPES = {"summary", "keywords", "question"}
@@ -95,19 +95,20 @@ def target(graph, node, port="next"):
     return next(e["target"] for e in graph["edges"] if e["source"] == node and e["port"] == port)
 
 
-def start_run(user, workflow, doc):
-    graph = validate_graph(workflow.graph)
+def start_run(user, workflow, doc=None, *, source=None):
+    graph = validate_graph(workflow.graph or template_graph(workflow.steps))
     start = next(n for n in graph["nodes"] if n["type"] == "start")
     first = target(graph, start["id"])
-    return WorkflowRun.objects.create(owner=user, workflow=workflow, document=doc, graph=graph, current_node=first,
+    return WorkflowRun.objects.create(owner=user, workflow=workflow, document=doc, graph=graph, current_node=first, **(source or {}),
                                       graph_state="done" if next(n for n in graph["nodes"] if n["id"] == first)["type"] == "end" else "waiting")
 
 
-def execute(run, user, action, node_id, expected_step, branch, note, analyze):
+def execute(run, user, action, node_id, expected_step, branch, note, analyze, *, source_html=None, allow_ai=None):
     """Claim the run by CAS; AI calls are outside the DB transaction. A lost lease cannot advance it."""
     if run.cancelled or run.finished:
         raise ValueError("Ce workflow est terminé ou annulé.")
-    base = WorkflowRun.objects.filter(pk=run.pk, owner=user, document__owner=user, cancelled=False)
+    base = WorkflowRun.objects.filter(pk=run.pk, owner=user, cancelled=False)
+    base = base.filter(document__owner=user) if source_html is None else base.filter(bookstack_page_id__isnull=False)
     if action == "recover":
         if not base.filter(graph_state="running", execution_started__lt=timezone.now() - LEASE).update(
                 graph_state="failed", execution_token="", execution_started=None):
@@ -149,23 +150,31 @@ def execute(run, user, action, node_id, expected_step, branch, note, analyze):
                      "at": timezone.now().isoformat(), "note": note[:1000] if completed == run.completed else ""}
             port, analysis = "next", None
             if kind in AI_TYPES:
-                if "ai" not in settings.STACKBRIDGE_MODULES:
+                if not (allow_ai if allow_ai is not None else "ai" in settings.STACKBRIDGE_MODULES):
                     raise ValueError("Activez StackAI pour exécuter ce bloc.")
-                analysis = analyze(user, run.document, kind, "original", node["prompt"] if kind == "question" else "")
-                event["analysis_id"] = analysis.pk
+                question = node["prompt"] if kind == "question" else ""
+                if source_html is not None:
+                    event["result"] = analyze(source_html, kind, question)[0]
+                else:
+                    analysis = analyze(user, run.document, kind, "original", question)
+                    event["analysis_id"] = analysis.pk
                 auto_ai = True
             elif kind == "decision":
                 port = branch
                 event["branch"] = port
             elif kind == "condition":
-                if node["source"] == "last_ai":
+                if node["source"] == "last_ai" and source_html is not None:
+                    content = next((e["result"] for e in reversed(event_list) if "result" in e), None)
+                    if content is None:
+                        raise ValueError("Aucun résultat IA précédent pour cette condition.")
+                elif node["source"] == "last_ai":
                     identifier = next((e.get("analysis_id") for e in reversed(event_list) if e.get("analysis_id")), None)
                     result = DocumentAnalysis.objects.filter(pk=identifier, owner=user, document=run.document).first()
                     if not result:
                         raise ValueError("Aucun résultat IA précédent pour cette condition.")
                     content = result.result
                 else:
-                    content = document_ai.plain_text(run.document.original_html)
+                    content = document_ai.plain_text(run.document.original_html if source_html is None else source_html)
                 port = "yes" if node["prompt"].casefold() in content.casefold() else "no"
                 event["branch"] = port
             next_id = target(run.graph, current, port)
