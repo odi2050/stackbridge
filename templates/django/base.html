@@ -4,7 +4,7 @@
 <meta name="stackbridge-base" content="{{ request.META.SCRIPT_NAME }}">
 <meta name="csrf-token" content="{{ csrf_token }}">
 <title>{% block title %}{{ app_name }}{% endblock %}</title>
-{% if app_has_logo %}<link rel="icon" href="{% url 'brand_logo' %}">{% endif %}
+{% include "pwa_head.html" %}
 <link rel="stylesheet" href="{% static 'style.css' %}">
 <link rel="stylesheet" href="{% static 'uploader.css' %}">
 <link rel="stylesheet" href="{% static 'workflow.css' %}">
@@ -31,6 +31,7 @@
   <div class="sidebar-footer">
     <div class="service-info sidebar-label"><span class="status-dot {% if bookstack_configured %}configured{% endif %}"></span>BookStack : {% if bookstack_configured %}configuré{% else %}non configuré{% endif %}<br><span class="status-dot {% if ai_configured %}configured{% endif %}"></span>IA : {% if ai_configured %}configurée{% else %}non configurée{% endif %}</div>
     <div class="profile"><div class="avatar">{{ request.user.get_username|first|upper }}</div><div class="sidebar-label"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{% if request.user.is_staff %}Administrateur{% else %}Utilisateur{% endif %}</small></div><button class="icon-button" id="toggle-theme" type="button" aria-label="Changer le thème">◐</button></div>
+    <button class="signout sidebar-label" type="button" data-pwa-install hidden>Installer l’application</button>
     <form method="post" action="{% url 'user_logout' %}">{% csrf_token %}<button class="signout sidebar-label" type="submit">Se déconnecter</button></form>
     <small class="sidebar-label">v{{ app_version }}</small>
   </div>

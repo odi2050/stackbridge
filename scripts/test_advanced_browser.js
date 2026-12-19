@@ -18,6 +18,26 @@ const assert=require('node:assert/strict');
   }
   try{
     await login(a,'alice');await login(b,'bob');
+    await a.evaluate(() => navigator.serviceWorker.ready);
+    await a.reload();
+    await a.waitForFunction(() => !!navigator.serviceWorker.controller);
+    const manifest=await a.evaluate(async()=> {
+      const response=await fetch(document.querySelector('link[rel="manifest"]').href);
+      return response.json();
+    });
+    assert.equal(manifest.display,'standalone');
+    assert.equal(manifest.scope,'/');
+    assert.equal(await a.evaluate(async()=> (await caches.keys()).length),0);
+    await contextA.setOffline(true);
+    try {
+      const offline=await a.goto(host+'/');
+      assert.equal(offline.status(),503);
+      await a.getByRole('heading',{name:'Serveur indisponible'}).waitFor();
+    } finally { await contextA.setOffline(false); }
+    await a.goto(host+'/');
+    assert.equal(await a.evaluate(async()=> (await caches.keys()).length),0);
+    console.log('PWA manifest, worker, offline message and zero Cache Storage OK');
+
     await a.waitForFunction(() => Array.from(document.querySelector('#book').options).some(option => option.value === '5'));
     await a.locator('#files').setInputFiles({name:'routeur.txt',mimeType:'text/plain',buffer:Buffer.from('contenu importé')});
     assert.equal(await a.locator('#import-options details').getAttribute('open'),null);

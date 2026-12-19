@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.http import Http404
 from django.urls import path
-from workspace import views
+from workspace import pwa, views
 
 
 def tool(module, handler=None, *, legacy=None, advanced=False):
@@ -20,6 +20,9 @@ def tool(module, handler=None, *, legacy=None, advanced=False):
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("manifest.webmanifest", pwa.manifest, name="pwa_manifest"),
+    path("service-worker.js", pwa.service_worker, name="pwa_worker"),
+    path("pwa/icon-<int:size>.png", pwa.icon, name="pwa_icon"),
     path("documents/", views.documents, name="documents"),
     path("documents/<uuid:key>/delete", views.delete_document, name="delete_document"),
     path("flow/", tool("flow", "index", legacy="flow"), name="stackflow"),
