@@ -2,6 +2,8 @@ name: Django application checks
 on:
   push:
     branches: [refactor/django, main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +23,7 @@ jobs:
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py test workspace --noinput
       - run: node --check static/django-workspace.js && node --check static/django-admin.js && node --check static/stitch.js && node --check stackbridge_addons/flow/static/stackflow-graph.js && node --check static/stackcollab-live.js
+      - run: node --check static/pwa-install.js && node --check static/pwa-worker.js && node --test scripts/test_pwa.js
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

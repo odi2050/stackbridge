@@ -68,3 +68,39 @@ DJANGO_DEBUG=true python manage.py test workspace
 L'OCR et les appels IA restent synchrones côté serveur (pas de file de tâches distribuée) : tester les gros documents et les usages simultanés avant mise en production. Configurer les délais du reverse proxy ; SQLite convient au premier déploiement, évaluer PostgreSQL si la charge l'exige.
 Le jeton personnel fait appliquer les droits BookStack de son propriétaire et attribue les créations à son compte.
 Le contrôle automatisé n'est pas une qualification complète sur une infrastructure ; tester une vraie instance BookStack, le fournisseur IA, Keycloak, l'import de dossier, les certificats et le reverse proxy. L'interface utilise des templates Django et du JavaScript existant ; HTMX n'est pas ajouté faute de bénéfice immédiat sur ce parcours.
+
+### Application installable (PWA)
+
+StackBridge peut être installé depuis un navigateur compatible (Chrome/Edge :
+icône d'installation dans la barre d'adresse ou menu du navigateur). Le bouton
+« Installer l’application » apparaît sur la connexion et dans la barre latérale
+lorsque le navigateur fournit l'événement d'installation. Sur iOS, utilisez
+Partager → Ajouter à l'écran d'accueil. Une installation reste facultative.
+
+Dans **Paramètres → Apparence et conservation**, configurez le nom de
+l'application et enregistrez le logo. Le manifeste public utilise ces mêmes
+réglages et génère localement les icônes PNG 192 × 192 et 512 × 512 sans
+déformation (logo carré recommandé). Sans logo, une icône StackBridge est
+fournie. Le nom nécessite l'enregistrement des paramètres ; le logo est
+enregistré par son propre formulaire. Le navigateur décide du délai de mise à
+jour des métadonnées des applications déjà installées ; une réinstallation peut
+être nécessaire. Le nom et le logo sont publics avant connexion.
+
+Le serveur doit être accessible en HTTPS avec un certificat approuvé par le
+poste (HTTP sur localhost/127.0.0.1 est accepté pour les tests). En air-gap,
+utilisez le certificat de l'autorité interne et un navigateur compatible :
+aucun CDN ni service externe n'est nécessaire à StackBridge. Avec un reverse
+proxy sous un préfixe, configurez `STACKBRIDGE_URL_PREFIX` comme habituellement ;
+le manifeste et le périmètre du service worker suivent cette URL. Ne désactivez
+pas la vérification TLS.
+
+Le service worker ne met aucune ressource en Cache Storage ; il ne traite que
+la navigation vers l'URL de démarrage exacte, en réseau uniquement, et affiche
+un message générique si le serveur est indisponible. Les API, documents,
+formulaires, téléchargements, modules et routes Keycloak/OIDC ne sont pas
+interceptés. Les réponses dynamiques portent `Cache-Control: no-store`.
+Le cache HTTP ordinaire des ressources statiques non sensibles reste possible.
+Une application installée nécessite donc l'accès au serveur interne, BookStack
+et Keycloak selon la configuration. L'installation ne modifie ni les droits
+ni l'authentification ; les politiques du navigateur et du poste restent
+applicables.

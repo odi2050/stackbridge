@@ -9,6 +9,7 @@
         <label for="instance_name">Nom de l’application</label><input id="instance_name" value="{{ settings.instance_name }}" maxlength="80" placeholder="StackBridge">
         <form method="post" enctype="multipart/form-data" action="{% url 'update_logo' %}" class="module-form">{% csrf_token %}
           <label for="brand-logo">Logo · PNG, JPEG ou WebP, 2 Mo max.</label>
+          <small>Le nom et le logo sont aussi utilisés pour l’application installable. Une image carrée est recommandée.</small>
           <div class="input-action"><input id="brand-logo" type="file" name="logo" accept="image/png,image/jpeg,image/webp"><button class="secondary" name="action" value="upload">Enregistrer le logo</button>{% if app_has_logo %}<button class="secondary" name="action" value="remove">Retirer le logo</button>{% endif %}</div>
         </form>
         <label class="toggle"><input id="retain_documents" type="checkbox" {% if settings.retain_documents %}checked{% endif %}><span></span><div><strong>Conserver les documents convertis</strong><small>Sans conservation, les nouveaux documents restent disponibles pour la session d’import, pendant 24 heures maximum.</small></div></label>
