@@ -1,0 +1,11 @@
+{% if catalog_rows %}
+<fieldset>
+  <legend>Pages trouvées dans BookStack</legend>
+  {% for page in catalog_rows %}<label><input type="checkbox" name="pages" value="{{ page.id }}"> {{ page.name }}</label>{% endfor %}
+</fieldset>
+{% endif %}
+<label for="page-ids">Identifiants de pages BookStack</label>
+<input id="page-ids" name="page_ids" type="text" maxlength="240" placeholder="12, 45, 98">
+<label for="source-files">Fichiers texte ou Markdown</label>
+<input id="source-files" name="files" type="file" accept=".txt,.md,.markdown" multiple>
+<span class="field-help">Fichiers UTF-8 · 2 Mo maximum par fichier.</span>

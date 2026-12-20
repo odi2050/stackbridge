@@ -1,0 +1,5 @@
+<ul class="rows">
+{% for document in documents %}
+<li><a href="{% url 'bridge:document' document.pk %}">{{ document.name }}</a><small>{{ document.created|date:"j F · H:i" }}</small></li>
+{% empty %}<li>Aucun document converti.</li>{% endfor %}
+</ul>

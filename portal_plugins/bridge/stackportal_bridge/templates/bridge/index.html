@@ -1,0 +1,25 @@
+{% extends "portal/base.html" %}
+{% block title %}StackBridge · StackPortal{% endblock %}
+{% block content %}
+<header class="page-head"><h1>StackBridge</h1><p>Convertissez vos documents, vérifiez l’aperçu et publiez-les dans BookStack.</p></header>
+<section class="panel">
+  <h2>Nouvelle conversion</h2>
+  <form method="post" enctype="multipart/form-data" class="form">{% csrf_token %}
+    <label for="documents">Documents à convertir</label>
+    <input id="documents" type="file" name="files" accept="{{ supported }}" multiple required>
+    <span class="field-help">Word, PDF, Markdown, HTML, texte, PNG, JPEG, WebP ou ZIP · 100 Mo par lot.</span>
+    <label><input type="checkbox" name="image_only"> PDF et images en mode images uniquement</label>
+    <button>Lancer la conversion</button>
+  </form>
+</section>
+<section>
+  <h2>Mes documents</h2>
+  {% include "bridge/documents.html" %}
+  {% if documents.has_other_pages %}
+  <nav class="actions" aria-label="Pagination">
+    {% if documents.has_previous %}<a href="?page={{ documents.previous_page_number }}">Précédent</a>{% endif %}
+    {% if documents.has_next %}<a href="?page={{ documents.next_page_number }}">Suivant</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

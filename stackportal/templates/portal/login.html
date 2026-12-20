@@ -1,0 +1,12 @@
+{% extends "portal/base.html" %}
+{% block title %}Connexion · StackPortal{% endblock %}
+{% block content %}
+<section class="panel login">
+  <h1>Connexion</h1>
+  <form method="post" class="form">{% csrf_token %}
+    {{ form.as_p }}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button>Se connecter</button>
+  </form>
+</section>
+{% endblock %}

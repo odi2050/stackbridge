@@ -1,0 +1,16 @@
+{% extends "portal/base.html" %}
+{% block title %}Modifier le cours · StackLearn{% endblock %}
+{% block content %}
+<header class="page-head"><a href="{% url 'learn:course' course.pk %}">← {{ course.title }}</a><h1>Modifier le brouillon</h1></header>
+<section class="panel">
+  <form method="post" class="form">{% csrf_token %}
+    {{ content.as_p }}
+    <h2>Questions</h2>
+    {{ quiz.management_form }}{{ quiz.non_form_errors }}
+    {% for question in quiz %}
+    <fieldset><legend>Question {{ forloop.counter }}</legend>{{ question.as_p }}</fieldset>
+    {% endfor %}
+    <button>Enregistrer les modifications</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "slug": "ai",
+  "package": "stackportal_ai",
+  "label": "StackAI",
+  "description": "Résumer et interroger des documents avec leurs sources.",
+  "icon": "✳",
+  "order": 20
+}

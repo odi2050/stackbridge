@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "slug": "bridge",
+  "package": "stackportal_bridge",
+  "label": "StackBridge",
+  "description": "Convertir des documents et les publier dans BookStack.",
+  "icon": "⇧",
+  "order": 10
+}

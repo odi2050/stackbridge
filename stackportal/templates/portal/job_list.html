@@ -1,0 +1,5 @@
+<ul class="rows">
+  {% for job in jobs %}
+  <li><a href="{% url 'portal-job' job.id %}">{{ job.label }} <small>{{ job.created|date:"j F · H:i" }}</small></a><span class="status {{ job.state }}">{{ job.get_state_display }}</span></li>
+  {% empty %}<li>Aucun traitement lancé.</li>{% endfor %}
+</ul>

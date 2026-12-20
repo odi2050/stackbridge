@@ -1,0 +1,6 @@
+{% extends "portal/base.html" %}
+{% block title %}Lot converti · StackBridge{% endblock %}
+{% block content %}
+<header class="page-head"><a href="{% url 'bridge:index' %}">← StackBridge</a><h1>Documents convertis</h1></header>
+{% include "bridge/documents.html" %}
+{% endblock %}

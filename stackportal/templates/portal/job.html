@@ -1,0 +1,11 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ job.label }} · StackPortal{% endblock %}
+{% block content %}
+<header class="page-head"><a href="{% url 'portal-jobs' %}">← Activité</a><h1>{{ job.label }}</h1></header>
+<section class="panel"{% if job.state == "queued" or job.state == "running" %} data-job-status="?status=1"{% endif %}>
+  <p role="status" aria-live="polite"><span class="status {{ job.state }}" data-state>{{ job.get_state_display }}</span> <span data-phase>{{ phase }}</span></p>
+  {% if job.result.message %}<p>{{ job.result.message }}</p>{% endif %}
+  {% if result_url %}<a class="button" href="{{ result_url }}">{{ job.result.link_label|default:"Voir le résultat" }}</a>{% endif %}
+  {% if job.state == "queued" or job.state == "running" %}<p>Vous pouvez continuer à utiliser les autres applications pendant le traitement.</p><noscript><a href="">Actualiser le statut</a></noscript>{% endif %}
+</section>
+{% endblock %}

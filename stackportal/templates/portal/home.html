@@ -1,0 +1,28 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<header class="hero">
+  <h1>Bonjour {{ user.first_name|default:user.get_username }}</h1>
+  <p>Retrouvez vos applications et suivez vos traitements en cours.</p>
+</header>
+<section aria-labelledby="apps-title">
+  <div class="section-head"><h2 id="apps-title">Vos applications</h2><a href="{% url 'portal-preferences' %}">Modifier la page de démarrage</a></div>
+  <div class="app-grid">
+  {% for app in portal_modules %}
+    <a class="app-card" href="{% url app.slug|add:':index' %}">
+      <span class="app-icon" aria-hidden="true">{{ app.icon }}</span>
+      <strong>{{ app.label }}</strong>
+      <span>{{ app.description }}</span>
+      <span class="open-app">Ouvrir <span aria-hidden="true">→</span></span>
+    </a>
+  {% empty %}
+    <p class="panel empty">Aucune application disponible.</p>
+  {% endfor %}
+  </div>
+</section>
+{% if jobs %}
+<section aria-labelledby="recent-title">
+  <div class="section-head"><h2 id="recent-title">Activité récente</h2><a href="{% url 'portal-jobs' %}">Voir l’activité</a></div>
+  {% include "portal/job_list.html" %}
+</section>
+{% endif %}
+{% endblock %}

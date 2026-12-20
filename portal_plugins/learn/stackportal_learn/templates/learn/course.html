@@ -1,0 +1,51 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ course.title }} · StackLearn{% endblock %}
+{% block content %}
+<header class="page-head"><a href="{% url 'learn:index' %}">← StackLearn</a><h1>{{ course.title }}</h1></header>
+{% if can_edit %}
+<div class="actions">
+  <span class="status{% if course.published %} done{% endif %}">{% if course.published %}Publié{% else %}Brouillon{% endif %}</span>
+  {% if not course.published %}<a class="button secondary" href="{% url 'learn:edit' course.pk %}">Modifier le brouillon</a>{% endif %}
+  <form method="post">{% csrf_token %}
+    {% if course.published %}<button class="secondary" name="action" value="unpublish">Repasser en brouillon</button>
+    {% else %}<button name="action" value="publish">Publier la formation</button>{% endif %}
+  </form>
+</div>
+{% endif %}
+<section class="panel"><h2>Cours</h2><div class="readable">{{ course.lesson }}</div>
+  <h3>Sources</h3>
+  <ol>{% for source in course.sources %}<li>{% if source.url %}<a href="{{ source.url }}">{{ source.name }}</a>{% else %}{{ source.name }}{% endif %} <small>{{ source.scope }}</small></li>{% endfor %}</ol>
+</section>
+{% if course.published %}
+<section class="panel"><h2>Quiz</h2>
+  <form method="post" class="form">{% csrf_token %}
+    {% for question in questions %}
+    <fieldset><legend>{{ forloop.counter }}. {{ question.text }}</legend>
+      {% for option in question.options %}<label><input required type="radio" name="q{{ forloop.parentloop.counter0 }}" value="{{ forloop.counter0 }}"> {{ option }}</label>{% endfor %}
+    </fieldset>
+    {% endfor %}
+    <button name="action" value="quiz">Corriger mes réponses</button>
+  </form>
+</section>
+{% endif %}
+{% if attempts %}
+<section class="panel"><h2>Mes résultats</h2>
+{% for attempt in attempts %}
+<details{% if forloop.first %} open{% endif %}>
+  <summary>{{ attempt.score }}/{{ attempt.total }} · {{ attempt.created|date:"j F · H:i" }}</summary>
+  <ol>{% for response in attempt.feedback %}
+  <li><strong>{{ response.text }}</strong>
+    <p>Votre réponse · {{ response.selected }}{% if not response.ok %}<br>Bonne réponse · {{ response.correct }}{% endif %}<br>{{ response.explanation }}</p>
+  </li>
+  {% endfor %}</ol>
+</details>
+{% endfor %}
+</section>
+{% endif %}
+{% if can_edit and not course.published %}
+<details><summary>Supprimer le brouillon</summary>
+<form method="post" class="actions" action="{% url 'learn:delete' course.pk %}">{% csrf_token %}
+<button class="secondary">Supprimer le brouillon</button>
+</form></details>
+{% endif %}
+{% endblock %}

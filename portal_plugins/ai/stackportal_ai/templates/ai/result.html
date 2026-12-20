@@ -1,0 +1,20 @@
+{% extends "portal/base.html" %}
+{% block title %}Résultat · StackAI{% endblock %}
+{% block content %}
+<header class="page-head"><a href="{% url 'ai:index' %}">← StackAI</a><h1>Résultat de l’analyse</h1><p>{{ analysis.question }}</p></header>
+<section class="panel">
+  {% if analysis.answer %}<p class="readable">{{ analysis.answer }}</p>{% endif %}
+  {% if analysis.scope %}<p class="field-help">{{ analysis.scope }}</p>{% endif %}
+  {% if not analysis.answer %}<p>{{ analysis.message }}</p>{% endif %}
+</section>
+{% if analysis.citations %}
+<section class="panel"><h2>Sources</h2>
+  {% for source in analysis.citations %}
+  <details><summary>[S{{ forloop.counter }}] {{ source.title }}{% if source.position %} · passage {{ source.position }}{% endif %}</summary>
+    {% if source.text %}<p class="readable">{{ source.text }}</p>{% endif %}
+    {% if source.url %}<a href="{{ source.url }}">Ouvrir la page BookStack</a>{% else %}<p>Fichier transmis pour cette analyse.</p>{% endif %}
+  </details>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

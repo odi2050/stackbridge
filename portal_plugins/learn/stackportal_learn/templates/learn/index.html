@@ -1,0 +1,38 @@
+{% extends "portal/base.html" %}
+{% block title %}StackLearn · StackPortal{% endblock %}
+{% block content %}
+<header class="page-head"><h1>StackLearn</h1><p>Créez un cours et un QCM à partir de trois sources maximum.</p></header>
+<div class="grid">
+  <section class="panel">
+    <h2>Nouvelle formation</h2>
+    <form method="post" class="form" enctype="multipart/form-data">{% csrf_token %}
+      {% include "integrations/sources.html" %}
+      <label for="audience">Public visé</label>
+      <input id="audience" name="audience" maxlength="100" placeholder="Techniciens réseau débutants">
+      <label for="difficulty">Niveau</label>
+      <select id="difficulty" name="difficulty"><option>initiation</option><option>intermédiaire</option><option>avancé</option></select>
+      <label for="count">Nombre de questions</label>
+      <select id="count" name="count"><option>3</option><option selected>5</option><option>8</option></select>
+      <button name="action" value="generate">Générer le brouillon</button>
+    </form>
+  </section>
+  <section class="panel"><h2>Catalogue BookStack</h2>
+    {% include "integrations/connection.html" %}
+    {% include "integrations/catalog.html" %}
+  </section>
+</div>
+<section><h2>Formations disponibles</h2>
+<ul class="rows">
+{% for course in page %}
+  <li><a href="{% url 'learn:course' course.pk %}">{{ course.catalog_title }}</a>
+  <span class="status{% if course.published %} done{% endif %}">{% if course.published %}Publié{% else %}Brouillon{% endif %}</span></li>
+{% empty %}<li>Aucune formation disponible.</li>{% endfor %}
+</ul>
+{% if page.has_other_pages %}
+<nav class="actions" aria-label="Pagination">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Précédent</a>{% endif %}
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Suivant</a>{% endif %}
+</nav>
+{% endif %}
+</section>
+{% endblock %}

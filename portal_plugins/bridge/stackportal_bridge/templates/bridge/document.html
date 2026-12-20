@@ -1,0 +1,61 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ item.name }} · StackBridge{% endblock %}
+{% block content %}
+<header class="page-head"><a href="{% url 'bridge:index' %}">← StackBridge</a><h1>{{ item.name }}</h1></header>
+<section class="panel">
+  <h2>Aperçu</h2>
+  {% if item.metadata.warnings %}
+  <details open><summary>Avertissements de conversion</summary>
+    <ul>{% for warning in item.metadata.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  <nav class="actions" aria-label="Versions">
+    <a class="button secondary" href="?version=original">Original</a>
+    {% if has_ai %}<a class="button secondary" href="?version=ai">Version IA</a>{% endif %}
+    <a href="{% url 'bridge:preview' item.pk %}?version={{ version }}&amp;download=1">Télécharger la version affichée</a>
+  </nav>
+  <iframe class="preview" title="Aperçu du document" sandbox src="{% url 'bridge:preview' item.pk %}?version={{ version }}"></iframe>
+</section>
+<div class="grid">
+  <section class="panel">
+    <h2>Publier dans BookStack</h2>
+    {% include "integrations/connection.html" %}
+    {% include "integrations/catalog.html" %}
+    <form method="post" class="form">{% csrf_token %}
+      <label for="book">Livre de destination</label>
+      {% if catalog_rows %}
+      <select id="book" name="book_id" required><option value="">Choisir un livre</option>
+        {% for book in catalog_rows %}<option value="{{ book.id }}">{{ book.name }}</option>{% endfor %}
+      </select>
+      {% else %}
+      <input id="book" name="book_id" type="number" min="1" required placeholder="Identifiant BookStack">
+      {% endif %}
+      <label for="version">Version à publier</label>
+      <select id="version" name="version"><option value="original">Original</option>{% if has_ai %}<option value="ai"{% if version == "ai" %} selected{% endif %}>Version IA</option>{% endif %}</select>
+      <button name="action" value="publish">Publier la page</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Amélioration IA</h2>
+    <form method="post" class="form">{% csrf_token %}
+      <label for="level">Niveau</label>
+      <select id="level" name="level"><option value="light">Correction légère</option><option value="structure" selected>Restructuration</option><option value="enrich">Enrichissement</option></select>
+      <label for="feedback">Consigne complémentaire</label><textarea id="feedback" name="feedback" maxlength="4000" rows="3"></textarea>
+      <button name="action" value="improve">Générer une version IA</button>
+    </form>
+  </section>
+</div>
+{% if publications %}
+<section class="panel"><h2>Publications BookStack</h2>
+<ul>{% for publication in publications %}
+<li>Livre {{ publication.book_id }} · {{ publication.version }}
+{% if publication.page_id %} · <a href="{{ publication.instance }}/link/{{ publication.page_id }}">Page {{ publication.page_id }}</a>{% endif %}
+{% if publication.completed %} · Publiée{% elif publication.pending %} · Étape à vérifier ({{ publication.pending }}){% else %} · Reprise possible{% endif %}
+</li>{% endfor %}</ul>
+</section>
+{% endif %}
+<details><summary>Supprimer le document local</summary>
+<form method="post" action="{% url 'bridge:delete' item.pk %}" class="actions">{% csrf_token %}
+  <button class="secondary">Supprimer le document</button>
+</form></details>
+{% endblock %}

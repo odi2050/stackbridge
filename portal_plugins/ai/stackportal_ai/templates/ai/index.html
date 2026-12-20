@@ -1,0 +1,35 @@
+{% extends "portal/base.html" %}
+{% block title %}StackAI · StackPortal{% endblock %}
+{% block content %}
+<header class="page-head"><h1>StackAI</h1><p>Interrogez vos documents avec des réponses qui citent les passages sources.</p></header>
+<section class="panel">
+  <h2>Mes collections RAG</h2>
+  {% if collections %}<ul class="rows">{% for collection in collections %}
+    <li><a href="{% url 'ai:collection' collection.pk %}">{{ collection.name }}</a></li>
+  {% endfor %}</ul>{% endif %}
+  <form method="post" class="form">{% csrf_token %}
+    <label for="collection-name">Nom de la collection</label>
+    <input id="collection-name" name="name" required maxlength="120">
+    <button name="action" value="new_collection">Créer une collection</button>
+  </form>
+</section>
+<div class="grid">
+  <section class="panel">
+    <h2>Analyse ponctuelle</h2>
+    <form method="post" class="form" enctype="multipart/form-data">{% csrf_token %}
+      {% include "integrations/sources.html" %}
+      <label for="question">Question</label><textarea id="question" name="question" maxlength="500" rows="3"></textarea>
+      <div class="actions">
+        <button name="action" value="question">Poser la question</button>
+        <button class="secondary" name="action" value="summary">Résumer une source</button>
+        <button class="secondary" name="action" value="keywords">Extraire les mots-clés</button>
+      </div>
+    </form>
+  </section>
+  <section class="panel"><h2>Catalogue BookStack</h2>
+    {% include "integrations/connection.html" %}
+    {% include "integrations/catalog.html" %}
+  </section>
+</div>
+{% if jobs %}<section><h2>Analyses récentes</h2>{% include "portal/job_list.html" %}</section>{% endif %}
+{% endblock %}

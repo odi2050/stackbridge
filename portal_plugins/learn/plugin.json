@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "slug": "learn",
+  "package": "stackportal_learn",
+  "label": "StackLearn",
+  "description": "Créer des cours et des QCM à partir de documents.",
+  "icon": "▤",
+  "order": 30
+}

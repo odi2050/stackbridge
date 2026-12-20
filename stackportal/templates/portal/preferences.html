@@ -1,0 +1,31 @@
+{% extends "portal/base.html" %}
+{% block title %}Préférences · StackPortal{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Préférences</h1></header>
+<section class="panel">
+  <h2>Ma page de démarrage</h2>
+  <form method="post" class="form">{% csrf_token %}
+    <label for="personal-landing">Ouvrir après la connexion</label>
+    <select name="landing" id="personal-landing">
+      <option value="">Utiliser le réglage de l’organisation</option>
+      <option value="portal"{% if personal.landing == "portal" %} selected{% endif %}>Accueil du portail</option>
+      {% for app in portal_modules %}<option value="{{ app.slug }}"{% if personal.landing == app.slug %} selected{% endif %}>{{ app.label }}</option>{% endfor %}
+    </select>
+    <button>Enregistrer ma préférence</button>
+  </form>
+</section>
+{% if user.is_staff %}
+<section class="panel">
+  <h2>Page de démarrage de l’organisation</h2>
+  <form method="post" class="form">{% csrf_token %}
+    <input type="hidden" name="scope" value="global">
+    <label for="global-landing">Application par défaut</label>
+    <select name="landing" id="global-landing">
+      <option value="">Accueil du portail</option>
+      {% for app in portal_modules %}<option value="{{ app.slug }}"{% if policy.landing == app.slug %} selected{% endif %}>{{ app.label }}</option>{% endfor %}
+    </select>
+    <button>Enregistrer le réglage global</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

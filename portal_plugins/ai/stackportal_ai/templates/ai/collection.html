@@ -1,0 +1,47 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ collection.name }} · StackAI{% endblock %}
+{% block content %}
+<header class="page-head"><a href="{% url 'ai:index' %}">← StackAI</a><h1>{{ collection.name }}</h1></header>
+<section class="panel">
+  <h2>Interroger la collection</h2>
+  {% if sources %}
+  <form method="post" class="form">{% csrf_token %}
+    <label for="collection-question">Votre question</label>
+    <textarea id="collection-question" name="question" maxlength="500" rows="3" required></textarea>
+    <button name="action" value="question">Poser la question</button>
+  </form>
+  {% else %}<p>Ajoutez des sources pour interroger cette collection.</p>{% endif %}
+</section>
+<div class="grid">
+  <section class="panel">
+    <h2>Ajouter des sources</h2>
+    <p class="field-help">Jusqu’à {{ max_sources }} sources par collection.</p>
+    <form method="post" class="form" enctype="multipart/form-data">{% csrf_token %}
+      {% include "integrations/sources.html" %}
+      <button name="action" value="add">Indexer les sources</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Catalogue BookStack</h2>
+    {% include "integrations/connection.html" %}
+    {% include "integrations/catalog.html" %}
+  </section>
+</div>
+<section><h2>Sources indexées</h2>
+  <ul class="rows">
+  {% for source in sources %}
+    <li>
+      {% if source.source_url %}<a href="{{ source.source_url }}">{{ source.title }}</a>{% else %}<span>{{ source.title }}</span>{% endif %}
+      <form method="post" action="{% url 'ai:remove_source' collection.pk source.pk %}">
+        {% csrf_token %}<button class="secondary" aria-label="Retirer {{ source.title }}">Retirer</button>
+      </form>
+    </li>
+  {% empty %}<li>Aucune source indexée.</li>{% endfor %}
+  </ul>
+</section>
+<details><summary>Supprimer cette collection</summary>
+<form method="post" class="actions" action="{% url 'ai:delete_collection' collection.pk %}">{% csrf_token %}
+<button class="secondary">Supprimer la collection</button>
+</form>
+</details>
+{% endblock %}

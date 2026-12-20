@@ -1,0 +1,4 @@
+Django>=5.2,<5.3
+cryptography>=45,<49
+waitress>=3,<4
+whitenoise>=6.9,<7

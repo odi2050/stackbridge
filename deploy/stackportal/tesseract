@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+ocr_path=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+export LD_LIBRARY_PATH="$ocr_path/lib"
+export TESSDATA_PREFIX="$ocr_path/share"
+exec "$ocr_path/bin/tesseract-real" "$@"

@@ -1,0 +1,39 @@
+name: stackportal
+
+x-runtime: &runtime
+  image: "${STACKPORTAL_IMAGE:-stackportal/portal:dev}"
+  env_file: .env
+  environment:
+    STACKPORTAL_DATA_DIR: /var/lib/stackportal
+    STACKPORTAL_MODULE_DIR: /opt/stackportal/modules
+    STACKBRIDGE_DATA_DIR: /var/lib/stackportal
+  volumes:
+    - portal_data:/var/lib/stackportal
+    - ./installed-modules:/opt/stackportal/modules:ro
+    - ./certs:/usr/local/share/ca-certificates/stackportal:ro
+  restart: unless-stopped
+
+services:
+  portal:
+    <<: *runtime
+    build:
+      context: ../..
+      dockerfile: deploy/stackportal/Dockerfile
+      target: portal
+    ports:
+      - "${STACKPORTAL_PORT:-5052}:5050"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5050/health/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+  worker:
+    <<: *runtime
+    depends_on:
+      portal:
+        condition: service_healthy
+    command: ["python", "manage_portal.py", "run_portal_worker"]
+
+volumes:
+  portal_data:

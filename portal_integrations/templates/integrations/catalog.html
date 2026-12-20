@@ -1,0 +1,13 @@
+{% if catalog_error %}<p role="alert" class="notice error">{{ catalog_error }}</p>{% endif %}
+<form method="get" class="form">
+  <label for="catalog-query">Rechercher par titre</label>
+  <input id="catalog-query" name="q" type="search" value="{{ catalog_query }}" maxlength="100">
+  <button class="secondary">Rechercher dans BookStack</button>
+</form>
+{% if catalog_previous != None or catalog_next != None %}
+<nav class="actions" aria-label="Pages du catalogue">
+  {% if catalog_previous != None %}<a href="?q={{ catalog_query|urlencode }}&amp;offset={{ catalog_previous }}">Précédent</a>{% endif %}
+  {% if catalog_next != None %}<a href="?q={{ catalog_query|urlencode }}&amp;offset={{ catalog_next }}">Suivant</a>{% endif %}
+</nav>
+{% endif %}
+{% if catalog_searched and not catalog_rows %}<p>Aucun résultat.</p>{% endif %}

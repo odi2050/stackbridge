@@ -1,0 +1,12 @@
+{% extends "portal/base.html" %}
+{% block title %}Activité · StackPortal{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Activité</h1></header>
+{% include "portal/job_list.html" with jobs=page.object_list %}
+{% if page.has_other_pages %}
+<nav class="actions" aria-label="Pagination">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Précédent</a>{% endif %}
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Suivant</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

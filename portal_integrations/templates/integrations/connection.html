@@ -1,0 +1,12 @@
+<details{% if catalog_error %} open{% endif %}>
+  <summary>Jeton personnel BookStack</summary>
+  {% if personal %}
+  <form method="post" class="actions">{% csrf_token %}<button class="secondary" name="action" value="forget">Retirer le jeton de la session</button></form>
+  {% else %}
+  <form method="post" class="form">{% csrf_token %}
+    <label for="bookstack-token-id">Token ID</label><input name="token_id" id="bookstack-token-id" required maxlength="255">
+    <label for="bookstack-token-secret">Token Secret</label><input type="password" name="token_secret" id="bookstack-token-secret" required maxlength="255" autocomplete="off">
+    <button class="secondary" name="action" value="connect">Connecter mon jeton</button>
+  </form>
+  {% endif %}
+</details>

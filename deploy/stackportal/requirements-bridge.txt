@@ -1,0 +1,5 @@
+mammoth>=1.9,<2
+PyMuPDF>=1.26,<2
+markdown>=3.7,<4
+Pillow>=11,<13
+bleach[css]>=6.2,<7

@@ -89,3 +89,7 @@ docker compose up -d --pull never
 Le compose de développement inclut les modules du dépôt et utilise le port 5051. Pour exécuter StackBridge sans Docker, installez les dépendances Python et Tesseract, appliquez les migrations, puis lancez `python manage.py runserver` dans un environnement de développement. Exécutez `DJANGO_DEBUG=true python manage.py test workspace` et `python -m pytest -q` pour les tests backend.
 
 Licence MIT.
+
+## StackPortal
+
+La branche `feature/stackportal` contient le nouveau portail et ses extensions indépendantes. Suivez le [guide StackPortal](deploy/stackportal/README.md) pour l’installer à côté de StackBridge V2.

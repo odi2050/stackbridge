@@ -24,3 +24,7 @@ playwright-report/
 test-results/
 
 /modules/
+
+/portal-data/
+/deploy/stackportal/installed-modules/
+!/deploy/stackportal/.env.example

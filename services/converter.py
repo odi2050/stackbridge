@@ -152,7 +152,7 @@ def _native_blocks(page):
  return out,images
 
 
-def pdf(p,lang):
+def pdf(p,lang,progress=None):
  """PDF engine v3: preserve semantic structure on text PDFs, OCR only scan-like pages."""
  detail("Converter PDF v3 start path=%s ocr_lang=%s",p,lang)
  document=pymupdf.open(p);out=[];imgs=ocr=graphics=native_pages=scan_pages=0;warn=[]
@@ -161,6 +161,8 @@ def pdf(p,lang):
   for no,page in enumerate(document,1):
    native=page.get_text("text").strip();quality=_native_quality(native)
    is_scan=quality<.62
+   if progress:
+    progress(f"{'OCR' if is_scan else 'Lecture'} · page {no}/{pages}")
    out.append(f'<section data-page="{no}" data-source="{"ocr" if is_scan else "native"}">')
    detail("Converter PDF v3 page=%s native_chars=%s quality=%.3f mode=%s",no,len(native),quality,"ocr" if is_scan else "native")
    if is_scan:
@@ -183,10 +185,10 @@ def pdf(p,lang):
  return result,{"engine":"pdf-v3","pages":pages,"native_pages":native_pages,"scan_pages":scan_pages,"images":imgs,"ocr":bool(ocr),"ocr_pages":ocr,"graphics":graphics,"warnings":warn}
 
 
-def convert(p,lang):
+def convert(p,lang,progress=None):
  e=Path(p).suffix.lower();detail("Converter dispatch extension=%s",e)
  if e==".docx":return docx(p)
- if e==".pdf":return pdf(p,lang)
+ if e==".pdf":return pdf(p,lang,progress)
  if e in (".png",".jpg",".jpeg",".webp"):
   with Image.open(p) as source:
    if source.width*source.height>30_000_000:raise ValueError("Image trop volumineuse")
