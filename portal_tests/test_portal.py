@@ -261,3 +261,23 @@ class InstalledTests(TestCase):
         job = Job.objects.get(action="analyze")
         self.assertEqual(job.state, Job.State.FAILED)
         self.assertEqual(job.result["message"], "Droits insuffisants.")
+
+    def test_module_settings_override_environment_and_hide_secrets(self):
+        from portal_integrations.provider import config
+        from stackportal.models import IntegrationSetting
+
+        url = reverse("portal-configuration")
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.staff)
+        self.assertContains(self.client.get(url), "StackAI")
+        response = self.client.post(url, {
+            "section": "provider", "STACKPORTAL_AI_URL": "https://provider.test/v1",
+            "STACKPORTAL_AI_MODEL": "local-model", "STACKPORTAL_AI_API_KEY": "private-key-fixture",
+            "STACKPORTAL_AI_CHUNK_TOKENS": "1800",
+        })
+        self.assertRedirects(response, url + "?section=provider")
+        self.assertNotContains(self.client.get(url + "?section=provider"), "private-key-fixture")
+        self.assertNotIn("private-key-fixture", IntegrationSetting.objects.get(pk="STACKPORTAL_AI_API_KEY").value)
+        with patch.dict(os.environ, {"STACKPORTAL_AI_MODEL": "old-model"}):
+            self.assertEqual(config()["ai_model"], "local-model")
+            self.assertEqual(config()["ai_api_key"], "private-key-fixture")

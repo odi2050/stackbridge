@@ -79,14 +79,57 @@ def job_detail(request, pk):
             online = False
         if not online:
             label = "En attente du processus de fond."
-    if request.GET.get("status") == "1":
-        return JsonResponse({"state": job.state, "label": job.get_state_display(), "phase": label})
     result_url = ""
     if module and job.result.get("route"):
         result_url = reverse(f"{module.slug}:{job.result['route']}", kwargs=job.result.get("kwargs"))
+    if request.GET.get("status") == "1":
+        return JsonResponse({"state": job.state, "label": job.get_state_display(), "phase": label,
+                             "result_url": result_url if job.state == Job.State.DONE else ""})
     return render(request, "portal/job.html", {"job": job, "phase": label, "result_url": result_url})
 
 
 @require_GET
 def health(request):
     return JsonResponse({"status": "ok"})
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def configuration(request):
+    from django.db import transaction
+    from .configuration import installed_sections, section_form
+    from .jobs import cipher
+    from .models import IntegrationSetting
+
+    if not request.user.is_staff:
+        return HttpResponse(status=403)
+    sections = installed_sections()
+    selected = request.POST.get("section") if request.method == "POST" else request.GET.get("section")
+    if selected not in sections:
+        if request.method == "POST":
+            return HttpResponse(status=400)
+        selected = next(iter(sections), None)
+    title, fields = sections.get(selected, ("", ()))
+    form = section_form(fields, request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            for field in fields:
+                value = form.cleaned_data[field.key]
+                if field.kind == "secret":
+                    if form.cleaned_data[field.key + "_clear"]:
+                        value = ""
+                    elif not value:
+                        continue
+                value = field.default if value is None else str(value)
+                IntegrationSetting.objects.update_or_create(
+                    pk=field.key, defaults={"value": cipher().encrypt(value.encode()).decode()},
+                )
+        messages.success(request, "Paramètres enregistrés.")
+        return redirect(reverse("portal-configuration") + "?section=" + selected)
+    pairs = [(form[field.key], form[field.key + "_clear"] if field.kind == "secret" else None, field.advanced)
+             for field in fields]
+    return render(request, "portal/configuration.html", {
+        "sections": sections, "selected": selected, "title": title,
+        "basic": [pair[:2] for pair in pairs if not pair[2]],
+        "advanced": [pair[:2] for pair in pairs if pair[2]], "invalid": form.is_bound and bool(form.errors),
+    })

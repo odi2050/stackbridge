@@ -97,3 +97,64 @@ summary { cursor: pointer; }
   .rail a { padding: .4rem .6rem; }
   .topbar { padding: 0 .85rem; }
 }
+
+/* StackBridge V2 palette and compact navigation. */
+:root {
+  --ink: #18181b;
+  --quiet: #52525b;
+  --line: #e4e4e7;
+  --accent: #2a14b4;
+  --surface: #fff;
+  --background: #fafafb;
+  --soft: #f4f4f6;
+  --selected: #e8e6f7;
+  --button-text: #fff;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+:root.dark {
+  color-scheme: dark;
+  --ink: #f4f4f5;
+  --quiet: #a1a1aa;
+  --line: #27272a;
+  --accent: #c3c0ff;
+  --surface: #14151a;
+  --background: #0f1014;
+  --soft: #1e1f27;
+  --selected: #323147;
+  --button-text: #1e1b4b;
+}
+.layout { min-height: 100vh; grid-template-columns: 240px minmax(0, 1fr); }
+.rail { position: sticky; top: 0; height: 100vh; padding: 16px; display: flex; flex-direction: column; gap: 24px; }
+.brand { color: var(--ink); font-size: 15px; }
+.brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: #2a14b4; color: white; font-size: 20px; }
+.rail a:hover, .rail a[aria-current], .tabs a[aria-current] { color: var(--ink); background: var(--selected); }
+.rail a.brand:hover { background: transparent; }
+.rail-footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 12px; }
+.rail-footer .text-button { color: var(--quiet); text-decoration: none; }
+.avatar { background: var(--selected); color: var(--ink); }
+.account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.theme-button { margin-inline-start: auto; }
+.login-theme { position: absolute; top: 1rem; right: 1rem; }
+main { max-width: 1180px; }
+h1 { font-size: 28px; font-weight: 650; letter-spacing: -.5px; }
+.app-card, .panel, .rows { box-shadow: none; border-radius: 8px; }
+.app-card .app-icon, .drop-area .app-icon { background: var(--soft); color: var(--accent); }
+a { text-decoration: none; }
+a:hover { text-decoration: underline; }
+button, .button { color: var(--button-text); }
+.secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+input:not([type=checkbox],[type=radio]), textarea, select { border-color: var(--line); }
+.notice, .status { background: var(--selected); color: var(--ink); }
+summary { font-weight: 600; }
+details[open] > summary { margin-bottom: .8rem; }
+.field { display: grid; gap: .35rem; margin-bottom: .55rem; }
+.import-home { width: min(100%, 672px); margin-inline: auto; }
+.drop-area { min-height: 220px; display: grid; place-content: center; justify-items: center; gap: .8rem; text-align: center; padding: 1rem; background: var(--surface); border: 1px dashed var(--quiet); border-radius: 12px; }
+.drop-area.drag-over { border-color: var(--accent); background: var(--soft); }
+@media (max-width: 850px) {
+  .layout { display: block; }
+  .rail { position: static; height: auto; gap: .6rem; border-right: 0; border-bottom: 1px solid var(--line); }
+  .rail nav { display: flex; flex-wrap: wrap; }
+  .rail nav p { display: none; }
+  .rail-footer { display: flex; justify-content: space-between; gap: 1rem; }
+}

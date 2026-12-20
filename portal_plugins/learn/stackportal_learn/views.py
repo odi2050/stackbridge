@@ -7,6 +7,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from portal_integrations.bookstack import BookStack, base_url, catalog_context, connection_action, session_credentials
 from portal_integrations.sources import source_input
+from stackportal.configuration import configured
 from stackportal.access import module_view
 from stackportal.jobs import JobError, submit
 
@@ -30,7 +31,7 @@ def index(request):
             count = request.POST.get("count")
             if len(audience) > 100 or difficulty not in {"initiation", "intermédiaire", "avancé"} or count not in {"3", "5", "8"}:
                 raise JobError("Vérifiez les réglages de la formation.")
-            payload.update(audience=audience or "adultes en formation", difficulty=difficulty, count=int(count))
+            payload.update(audience=audience or configured("STACKPORTAL_LEARN_AUDIENCE", "adultes en formation"), difficulty=difficulty, count=int(count))
             return submit(request, "generate", "Génération d’une formation StackLearn", payload, files)
         except JobError as exc:
             messages.error(request, str(exc))
@@ -42,7 +43,8 @@ def index(request):
         item.catalog_title = item.title
         if item.owner_id != request.user.pk and any(source["url"] for source in item.sources):
             item.catalog_title = "Formation BookStack"
-    return render(request, "learn/index.html", {"page": page, **catalog_context(request, "pages", "read")})
+    return render(request, "learn/index.html", {"page": page, "default_questions": configured("STACKPORTAL_LEARN_QUESTIONS", "5"),
+                            "default_audience": configured("STACKPORTAL_LEARN_AUDIENCE", "adultes en formation"), **catalog_context(request, "pages", "read")})
 
 
 def verify_sources(request, course):

@@ -6,22 +6,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}StackPortal{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'portal/portal.css' %}">
+  <script src="{% static 'portal/theme.js' %}"></script>
   <script defer src="{% static 'portal/portal.js' %}"></script>
 </head>
 <body>
-<header class="topbar">
-  <a class="brand" href="{% url 'portal-home' %}"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>StackPortal</a>
-  {% if user.is_authenticated %}
-  <div class="account">
-    <span class="avatar" aria-hidden="true">{{ user.get_username|first|upper }}</span>
-    <span class="account-name">{{ user.get_full_name|default:user.get_username }}</span>
-    <form method="post" action="{% url 'portal-logout' %}">{% csrf_token %}<button class="text-button">Se déconnecter</button></form>
-  </div>
-  {% endif %}
-</header>
 <div class="layout{% if not user.is_authenticated %} anonymous{% endif %}">
   {% if user.is_authenticated %}
   <aside class="rail">
+    <a class="brand" href="{% url 'portal-home' %}"><span class="brand-mark" aria-hidden="true">⌁</span>StackPortal</a>
     <nav aria-label="Navigation principale">
       <a href="{% url 'portal-home' %}"{% if request.resolver_match.url_name == 'portal-home' %} aria-current="page"{% endif %}><span aria-hidden="true">⌂</span>Accueil</a>
       <a href="{% url 'portal-jobs' %}"{% if request.resolver_match.url_name == 'portal-jobs' or request.resolver_match.url_name == 'portal-job' %} aria-current="page"{% endif %}><span aria-hidden="true">◷</span>Activité</a>
@@ -31,9 +23,22 @@
       {% endfor %}
       <p>Compte</p>
       <a href="{% url 'portal-preferences' %}"{% if request.resolver_match.url_name == 'portal-preferences' %} aria-current="page"{% endif %}><span aria-hidden="true">⚙</span>Préférences</a>
-      {% if user.is_staff %}<a href="{% url 'admin:index' %}"><span aria-hidden="true">◇</span>Administration</a>{% endif %}
+      {% if user.is_staff %}
+      <a href="{% url 'portal-configuration' %}"{% if request.resolver_match.url_name == 'portal-configuration' %} aria-current="page"{% endif %}><span aria-hidden="true">⚙</span>Paramètres</a>
+      <a href="{% url 'admin:index' %}"><span aria-hidden="true">◇</span>Comptes et droits</a>
+      {% endif %}
     </nav>
+    <div class="rail-footer">
+      <div class="account">
+        <span class="avatar" aria-hidden="true">{{ user.get_username|first|upper }}</span>
+        <span class="account-name">{{ user.get_full_name|default:user.get_username }}</span>
+        <button type="button" class="theme-button secondary" aria-label="Thème sombre" aria-pressed="false" data-theme>◐</button>
+      </div>
+      <form method="post" action="{% url 'portal-logout' %}">{% csrf_token %}<button class="text-button">Se déconnecter</button></form>
+    </div>
   </aside>
+  {% else %}
+    <button type="button" class="theme-button secondary login-theme" aria-label="Thème sombre" aria-pressed="false" data-theme>◐</button>
   {% endif %}
   <main id="contenu">
     {% for message in messages %}<p class="notice {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}

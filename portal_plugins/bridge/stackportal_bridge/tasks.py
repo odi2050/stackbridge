@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 from django.conf import settings
@@ -7,6 +6,7 @@ from django.db import transaction
 from portal_integrations.bookstack import BookStack
 from portal_integrations.provider import config
 from services.ai import improve
+from stackportal.configuration import configured
 from stackportal.jobs import JobError, job_directory, phase
 from workspace.sanitize import clean_html
 
@@ -22,7 +22,7 @@ def convert_batch(job, payload):
         phase(job, f"Conversion · {name}")
         try:
             content, metadata = convert_stream(
-                name, stream, payload["image_only"], os.getenv("OCR_LANG", "fra+eng"),
+                name, stream, payload["image_only"], configured("OCR_LANG", "fra+eng"),
                 lambda step: phase(job, f"{name} · {step}"),
             )
             sanitized = clean_html(content)

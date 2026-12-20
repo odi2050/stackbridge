@@ -76,3 +76,11 @@ python manage_portal.py test portal_tests
 DJANGO_DEBUG=true python manage.py test workspace
 python -m pytest -q
 ```
+
+## Interface et réglages depuis le portail
+
+Le bouton de thème, dans la barre latérale, mémorise le mode clair ou sombre dans le navigateur. Les réglages complémentaires des formulaires s’ouvrent à la demande.
+
+En tant qu’administrateur, ouvrez **Paramètres**. Les sections disponibles dépendent des modules installés. Les valeurs enregistrées s’appliquent aux processus web et de fond et priment sur les valeurs de `.env`. Les secrets existants ne sont pas renvoyés dans le formulaire. Laissez un secret vide pour le conserver ou utilisez la case dédiée pour l’effacer. Les réglages de déploiement (ports, HTTPS, volumes et clé du portail) restent dans la configuration Docker.
+
+Après une mise à jour de la branche, reconstruisez le portail et les images des modules installés, remplacez les paquets puis recréez les services. Le volume de données existant applique les migrations au démarrage.

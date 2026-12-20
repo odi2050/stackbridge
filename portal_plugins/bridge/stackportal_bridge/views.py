@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from portal_integrations.bookstack import catalog_context, connection_action, positive_id, session_credentials
 from services.converter import SUPPORTED
+from stackportal.configuration import configured
 from stackportal.access import module_view
 from stackportal.jobs import JobError, submit
 from stackportal.models import Job
@@ -82,7 +83,7 @@ def document(request, pk):
     if version != "ai" or not has_ai:
         version = "original"
     return render(request, "bridge/document.html", {
-        "item": item, "version": version, "has_ai": has_ai,
+        "item": item, "version": version, "ai_level": configured("STACKPORTAL_BRIDGE_LEVEL", "structure"), "has_ai": has_ai,
         "publications": item.publications.order_by("-updated"), **catalog_context(request, "books", "write"),
     })
 

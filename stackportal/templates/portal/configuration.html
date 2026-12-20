@@ -1,0 +1,25 @@
+{% extends "portal/base.html" %}
+{% block title %}Paramètres · StackPortal{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Paramètres</h1></header>
+{% if sections %}
+<nav class="actions tabs" aria-label="Sections des paramètres">
+{% for slug, section in sections.items %}
+<a class="button secondary" href="?section={{ slug }}"{% if slug == selected %} aria-current="page"{% endif %}>{{ section.0 }}</a>
+{% endfor %}
+</nav>
+<section class="panel">
+  <h2>{{ title }}</h2>
+  <form method="post" class="form">{% csrf_token %}
+    <input type="hidden" name="section" value="{{ selected }}">
+    {% include "portal/configuration_fields.html" with fields=basic %}
+    {% if advanced %}
+    <details {% if invalid %}open{% endif %}><summary>Options avancées</summary>
+      {% include "portal/configuration_fields.html" with fields=advanced %}
+    </details>
+    {% endif %}
+    <button>Enregistrer</button>
+  </form>
+</section>
+{% else %}<p>Aucun module installé.</p>{% endif %}
+{% endblock %}

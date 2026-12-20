@@ -1,0 +1,7 @@
+{% for field, clear in fields %}
+<div class="field">
+  {{ field.label_tag }}{{ field }}{{ field.errors }}
+  {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+  {% if clear %}<label class="field-help">{{ clear }} {{ clear.label }}</label>{% endif %}
+</div>
+{% endfor %}

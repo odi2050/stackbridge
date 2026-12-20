@@ -11,6 +11,7 @@ urlpatterns = [
     path("", views.start, name="portal-start"),
     path("portail/", views.home, name="portal-home"),
     path("preferences/", views.preferences, name="portal-preferences"),
+    path("parametres/", views.configuration, name="portal-configuration"),
     path("activite/", views.jobs, name="portal-jobs"),
     path("activite/<uuid:pk>/", views.job_detail, name="portal-job"),
     path("connexion/", auth.LoginView.as_view(template_name="portal/login.html",

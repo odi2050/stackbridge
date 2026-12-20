@@ -1,8 +1,7 @@
 {% extends "portal/base.html" %}
 {% block content %}
-<header class="hero">
+<header class="page-head">
   <h1>Bonjour {{ user.first_name|default:user.get_username }}</h1>
-  <p>Retrouvez vos applications et suivez vos traitements en cours.</p>
 </header>
 <section aria-labelledby="apps-title">
   <div class="section-head"><h2 id="apps-title">Vos applications</h2><a href="{% url 'portal-preferences' %}">Modifier la page de démarrage</a></div>

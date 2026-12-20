@@ -46,3 +46,8 @@ class Job(models.Model):
                                     condition=models.Q(state__in=["queued", "running"]),
                                     name="one_active_job_per_action"),
         ]
+
+
+class IntegrationSetting(models.Model):
+    key = models.CharField(max_length=100, primary_key=True)
+    value = models.TextField()

@@ -20,7 +20,9 @@
   <section class="panel">
     <h2>Publier dans BookStack</h2>
     {% include "integrations/connection.html" %}
-    {% include "integrations/catalog.html" %}
+    <details{% if catalog_searched or catalog_error %} open{% endif %}><summary>Rechercher un livre</summary>
+      {% include "integrations/catalog.html" %}
+    </details>
     <form method="post" class="form">{% csrf_token %}
       <label for="book">Livre de destination</label>
       {% if catalog_rows %}
@@ -36,13 +38,13 @@
     </form>
   </section>
   <section class="panel">
-    <h2>Amélioration IA</h2>
+    <details><summary>Améliorer avec l’IA</summary>
     <form method="post" class="form">{% csrf_token %}
       <label for="level">Niveau</label>
-      <select id="level" name="level"><option value="light">Correction légère</option><option value="structure" selected>Restructuration</option><option value="enrich">Enrichissement</option></select>
+      <select id="level" name="level"><option value="light"{% if ai_level == "light" %} selected{% endif %}>Correction légère</option><option value="structure"{% if ai_level == "structure" %} selected{% endif %}>Restructuration</option><option value="enrich"{% if ai_level == "enrich" %} selected{% endif %}>Enrichissement</option></select>
       <label for="feedback">Consigne complémentaire</label><textarea id="feedback" name="feedback" maxlength="4000" rows="3"></textarea>
       <button name="action" value="improve">Générer une version IA</button>
-    </form>
+    </form></details>
   </section>
 </div>
 {% if publications %}

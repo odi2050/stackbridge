@@ -7,19 +7,22 @@
     <h2>Nouvelle formation</h2>
     <form method="post" class="form" enctype="multipart/form-data">{% csrf_token %}
       {% include "integrations/sources.html" %}
+      <details><summary>Options de la formation</summary>
       <label for="audience">Public visé</label>
-      <input id="audience" name="audience" maxlength="100" placeholder="Techniciens réseau débutants">
+      <input id="audience" name="audience" maxlength="100" value="{{ default_audience }}">
       <label for="difficulty">Niveau</label>
       <select id="difficulty" name="difficulty"><option>initiation</option><option>intermédiaire</option><option>avancé</option></select>
       <label for="count">Nombre de questions</label>
-      <select id="count" name="count"><option>3</option><option selected>5</option><option>8</option></select>
+      <select id="count" name="count"><option{% if default_questions == "3" %} selected{% endif %}>3</option><option{% if default_questions == "5" %} selected{% endif %}>5</option><option{% if default_questions == "8" %} selected{% endif %}>8</option></select>
+      </details>
       <button name="action" value="generate">Générer le brouillon</button>
     </form>
   </section>
-  <section class="panel"><h2>Catalogue BookStack</h2>
+  <section class="panel"><details{% if catalog_searched or catalog_error %} open{% endif %}>
+    <summary>Catalogue BookStack</summary>
     {% include "integrations/connection.html" %}
     {% include "integrations/catalog.html" %}
-  </section>
+  </details></section>
 </div>
 <section><h2>Formations disponibles</h2>
 <ul class="rows">

@@ -26,10 +26,11 @@
       </div>
     </form>
   </section>
-  <section class="panel"><h2>Catalogue BookStack</h2>
+  <section class="panel"><details{% if catalog_searched or catalog_error %} open{% endif %}>
+    <summary>Catalogue BookStack</summary>
     {% include "integrations/connection.html" %}
     {% include "integrations/catalog.html" %}
-  </section>
+  </details></section>
 </div>
 {% if jobs %}<section><h2>Analyses récentes</h2>{% include "portal/job_list.html" %}</section>{% endif %}
 {% endblock %}

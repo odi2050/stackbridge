@@ -21,11 +21,11 @@
       <button name="action" value="add">Indexer les sources</button>
     </form>
   </section>
-  <section class="panel">
-    <h2>Catalogue BookStack</h2>
+  <section class="panel"><details{% if catalog_searched or catalog_error %} open{% endif %}>
+    <summary>Catalogue BookStack</summary>
     {% include "integrations/connection.html" %}
     {% include "integrations/catalog.html" %}
-  </section>
+  </details></section>
 </div>
 <section><h2>Sources indexées</h2>
   <ul class="rows">

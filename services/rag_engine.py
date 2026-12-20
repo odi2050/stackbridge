@@ -51,15 +51,15 @@ class EmbeddingsConfig:
 
 
 def embedding_config(config):
-    model = os.getenv("RAG_EMBEDDING_MODEL", "").strip()
+    model = config.get("embedding_model", os.getenv("RAG_EMBEDDING_MODEL", "")).strip()
     if not model:
         return None
-    explicit = os.getenv("RAG_EMBEDDING_URL", "").strip()
+    explicit = config.get("embedding_url", os.getenv("RAG_EMBEDDING_URL", "")).strip()
     url = (explicit or config.get("ai_url", "")).rstrip("/")
     if not url.startswith(("https://", "http://")):
         raise ValueError("URL du service d'embeddings invalide.")
     # Never forward the chat API secret to an explicitly different provider.
-    key = os.getenv("RAG_EMBEDDING_API_KEY", "") or (config.get("ai_api_key", "") if url == config.get("ai_url", "").rstrip("/") else "")
+    key = config.get("embedding_key", os.getenv("RAG_EMBEDDING_API_KEY", "")) or (config.get("ai_api_key", "") if url == config.get("ai_url", "").rstrip("/") else "")
     return EmbeddingsConfig(url, model, key, hashlib.sha256((url + "\0" + model).encode()).hexdigest())
 
 

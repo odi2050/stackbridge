@@ -1,5 +1,5 @@
 """HTTP client for the BookStack instance configured by the operator."""
-import os
+import json
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -7,6 +7,7 @@ import requests
 from django.contrib import messages
 from django.shortcuts import redirect
 
+from stackportal.configuration import configured
 from stackportal.jobs import JobError, cipher
 
 
@@ -17,10 +18,10 @@ class BookStackError(JobError):
 
 
 def base_url():
-    value = os.getenv("STACKPORTAL_BOOKSTACK_URL", "").rstrip("/")
+    value = configured("STACKPORTAL_BOOKSTACK_URL", "").rstrip("/")
     parts = urlsplit(value)
     if parts.scheme not in {"https", "http"} or not parts.hostname or parts.username or parts.query or parts.fragment:
-        raise JobError("Renseignez l’adresse BookStack sur le serveur.")
+        raise JobError("Renseignez l’adresse de BookStack dans les paramètres.")
     return value
 
 
@@ -38,11 +39,16 @@ def positive_id(value):
 class BookStack:
     token_id: str
     token_secret: str
+    instance: str | None = None
 
     def request(self, method, endpoint, **options):
+        target = base_url()
+        if self.instance and self.instance != target:
+            raise BookStackError("L’adresse BookStack a changé. Reconnectez le jeton et relancez l’opération.",
+                                 definitive=True)
         try:
             with requests.request(
-                method, f"{base_url()}/api/{endpoint}", allow_redirects=False, timeout=(5, 45),
+                method, f"{target}/api/{endpoint}", allow_redirects=False, timeout=(5, 45),
                 headers={"Authorization": f"Token {self.token_id}:{self.token_secret}", "Accept": "application/json"},
                 **options,
             ) as response:
@@ -88,11 +94,15 @@ class BookStack:
 def credentials(request, purpose):
     personal = request.session.get("portal_bookstack")
     if personal:
-        return cipher().decrypt(personal.encode(), ttl=8 * 60 * 60).decode().split("\n", 1)
+        try:
+            token_id, secret, instance = json.loads(cipher().decrypt(personal.encode(), ttl=8 * 60 * 60))
+        except (ValueError, TypeError) as exc:
+            raise JobError("Reconnectez votre jeton personnel BookStack.") from exc
+        return [token_id, secret, instance]
     prefix = f"STACKPORTAL_BOOKSTACK_{purpose.upper()}"
-    pair = [os.getenv(prefix + "_TOKEN_ID", ""), os.getenv(prefix + "_TOKEN_SECRET", "")]
+    pair = [configured(prefix + "_TOKEN_ID", ""), configured(prefix + "_TOKEN_SECRET", "")]
     if all(pair):
-        return pair
+        return [*pair, base_url()]
     raise JobError("Ajoutez un jeton BookStack personnel pour accéder à cette source.")
 
 
@@ -117,8 +127,10 @@ def connection_action(request):
             if not all(0 < len(value) <= 255 and value.isascii() and value.isprintable()
                        for value in (token_id, secret)):
                 raise JobError("Renseignez un Token ID et un Token Secret valides.")
-            BookStack(token_id, secret).request("GET", "books", params={"count": 1})
-            request.session["portal_bookstack"] = cipher().encrypt(f"{token_id}\n{secret}".encode()).decode()
+            instance = base_url()
+            BookStack(token_id, secret, instance).request("GET", "books", params={"count": 1})
+            payload = json.dumps([token_id, secret, instance]).encode()
+            request.session["portal_bookstack"] = cipher().encrypt(payload).decode()
             messages.success(request, "Jeton BookStack connecté pour cette session.")
         except JobError as exc:
             messages.error(request, str(exc))
