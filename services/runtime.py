@@ -5,7 +5,7 @@ from logging.handlers import RotatingFileHandler
 import requests
 import urllib3
 
-LOG_DIR=os.path.join(os.path.dirname(os.path.dirname(__file__)),"logs")
+LOG_DIR = os.getenv("STACKBRIDGE_LOG_DIR") or os.path.join(os.path.dirname(os.path.dirname(__file__)), "logs")
 os.makedirs(LOG_DIR,exist_ok=True)
 logger=logging.getLogger("stackbridge");logger.setLevel(logging.DEBUG)
 if not logger.handlers:

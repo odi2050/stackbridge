@@ -7,6 +7,7 @@ x-runtime: &runtime
     STACKPORTAL_DATA_DIR: /var/lib/stackportal
     STACKPORTAL_MODULE_DIR: /opt/stackportal/modules
     STACKBRIDGE_DATA_DIR: /var/lib/stackportal
+    STACKBRIDGE_LOG_DIR: /var/lib/stackportal/logs
   volumes:
     - portal_data:/var/lib/stackportal
     - ./installed-modules:/opt/stackportal/modules:ro
