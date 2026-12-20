@@ -57,13 +57,21 @@ def _write(data):
  finally:
   if os.path.exists(tmp):os.remove(tmp)
 
+def _defaults():
+ try:
+  from django.conf import settings as django_settings
+  from django.utils.module_loading import import_string
+ except ImportError:return DEFAULTS.copy()
+ provider=getattr(django_settings,"STACKBRIDGE_DEFAULTS_PROVIDER",None) if django_settings.configured else None
+ return {**DEFAULTS,**import_string(provider)()} if provider else DEFAULTS.copy()
+
 def load():
  try:raw=json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
- except FileNotFoundError:return DEFAULTS.copy()
+ except FileNotFoundError:return _defaults()
  except json.JSONDecodeError as error:raise RuntimeError(f"settings.json invalide: {error}") from error
- merged={**DEFAULTS,**raw};decoded=_decode(merged)
+ decoded=_decode(raw)
  if any(decoded.get(field) and not str(raw.get(field,"")).startswith(PREFIX) for field in SECRET_FIELDS):_write(decoded)
- return decoded
+ return {**_defaults(),**decoded}
 
 def save(values):
  current=load()

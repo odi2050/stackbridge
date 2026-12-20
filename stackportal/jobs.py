@@ -17,6 +17,10 @@ from .models import Job
 class JobError(ValueError):
     """A message safe to display to the person who submitted the task."""
 
+    def __init__(self, message, *, result=None):
+        super().__init__(message)
+        self.result = result or {}
+
 
 def cipher():
     return Fernet(urlsafe_b64encode(sha256(("stackportal-jobs:" + settings.SECRET_KEY).encode()).digest()))
@@ -26,8 +30,7 @@ def job_directory(identifier):
     return settings.DATA_DIR / "job-input" / str(identifier)
 
 
-def submit(request, action, label, params, files=()):
-    module = request.resolver_match.namespace
+def enqueue(request, module, action, label, params, files=(), *, reuse=True):
     identifier = uuid.uuid4()
     directory = job_directory(identifier)
     try:
@@ -43,13 +46,21 @@ def submit(request, action, label, params, files=()):
         shutil.rmtree(directory, ignore_errors=True)
         existing = Job.objects.filter(owner=request.user, module=module, action=action,
                                       state__in=[Job.State.QUEUED, Job.State.RUNNING]).first()
-        if existing is None:
-            messages.info(request, "Une tâche de ce type vient de se terminer. Vous pouvez relancer l’action.")
-            return redirect("portal-jobs")
-        return redirect("portal-job", pk=existing.pk)
+        if existing is None or not reuse:
+            raise JobError("Un traitement de ce type est déjà en cours. Consultez l’activité avant de relancer.")
+        return existing
     except Exception:
         shutil.rmtree(directory, ignore_errors=True)
         raise
+    return job
+
+
+def submit(request, action, label, params, files=()):
+    try:
+        job = enqueue(request, request.resolver_match.namespace, action, label, params, files)
+    except JobError as exc:
+        messages.info(request, str(exc))
+        return redirect("portal-jobs")
     return redirect("portal-job", pk=job.pk)
 
 

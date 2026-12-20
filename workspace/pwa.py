@@ -87,6 +87,6 @@ def icon(request, size):
 @require_safe
 def service_worker(request):
     # The worker must be served from the application root, not /static/.
-    return FileResponse((django_settings.BASE_DIR / "static" / "pwa-worker.js").open("rb"),
+    return FileResponse((getattr(django_settings, "STACKBRIDGE_ASSET_DIR", django_settings.BASE_DIR / "static") / "pwa-worker.js").open("rb"),
                         content_type="application/javascript",
                         headers={"Service-Worker-Allowed": reverse("home")})

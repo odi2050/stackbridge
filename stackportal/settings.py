@@ -34,11 +34,16 @@ if os.getenv("STACKPORTAL_TRUST_PROXY") == "true":
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 MODULES = discover(os.getenv("STACKPORTAL_MODULE_DIR", DATA_DIR / "modules"))
+EXTENSIONS = tuple(extension for module in MODULES.values() if (extension := module.extension()))
+for extension in EXTENSIONS:
+    globals().update(extension.OPTIONS)
+
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles", "stackportal",
     *(["portal_integrations"] if MODULES and find_spec("portal_integrations") else []),
     *(module.package for module in MODULES.values()),
+    *(app for extension in EXTENSIONS for app in extension.APPS),
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware", "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -49,10 +54,12 @@ MIDDLEWARE = [
 ]
 ROOT_URLCONF = "stackportal.urls"
 TEMPLATES = [{
-    "BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True, "OPTIONS": {
+    "BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True,
+    "DIRS": [folder for extension in EXTENSIONS for folder in extension.TEMPLATES], "OPTIONS": {
         "context_processors": [
             "django.template.context_processors.request", "django.contrib.auth.context_processors.auth",
             "django.contrib.messages.context_processors.messages", "stackportal.views.navigation",
+            *(processor for extension in EXTENSIONS for processor in extension.CONTEXT),
         ],
     },
 }]
@@ -73,8 +80,9 @@ TIME_ZONE = "Europe/Paris"
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 STATIC_URL = "/static/"
+STATICFILES_DIRS = [folder for extension in EXTENSIONS for folder in extension.STATIC]
 STATIC_ROOT = Path(os.getenv("STACKPORTAL_STATIC_ROOT", DATA_DIR / "staticfiles"))
 DATA_UPLOAD_MAX_MEMORY_SIZE = 4 * 1024 * 1024
-DATA_UPLOAD_MAX_NUMBER_FILES = 100
+DATA_UPLOAD_MAX_NUMBER_FILES = 2000 if EXTENSIONS else 100
 FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
 UPLOAD_LIMIT = 100 * 1024 * 1024

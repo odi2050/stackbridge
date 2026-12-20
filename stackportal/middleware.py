@@ -5,8 +5,12 @@ from django.http import HttpResponse
 def upload_limit(get_response):
     def wrapped(request):
         size = request.META.get("CONTENT_LENGTH")
+        limit = settings.UPLOAD_LIMIT + 1024 * 1024
+        if any(request.path_info.startswith(f"/{prefix}") for extension in settings.EXTENSIONS
+               for prefix, _ in extension.MOUNTS):
+            limit = 504 * 1024 * 1024
         if size and (not size.isascii() or not size.isdecimal() or len(size) > 10
-                     or int(size) > settings.UPLOAD_LIMIT + 1024 * 1024):
+                     or int(size) > limit):
             return HttpResponse("Fichier trop volumineux.", status=413)
         return get_response(request)
     return wrapped

@@ -14,7 +14,13 @@ from .models import Job, PortalPolicy, Preferences
 
 
 def navigation(request):
-    return {"portal_modules": available(request.user).values()}
+    context = {"portal_modules": available(request.user).values()}
+    if not request.user.is_authenticated and request.resolver_match and request.resolver_match.url_name == "portal-login":
+        if getattr(settings, "STACKBRIDGE_DEFAULTS_PROVIDER", None):
+            from services.settings import load
+            if load()["oidc_enabled"]:
+                context["bridge_login"] = reverse("user_login")
+    return context
 
 
 @login_required
@@ -104,6 +110,10 @@ def configuration(request):
     if not request.user.is_staff:
         return HttpResponse(status=403)
     sections = installed_sections()
+    workspace_admin = reverse("admin") if getattr(settings, "STACKBRIDGE_DEFAULTS_PROVIDER", None) and "bridge" in available(request.user) else ""
+    if workspace_admin:
+        for slug in ("bookstack", "bookstack-write", "bookstack-read", "provider"):
+            sections.pop(slug, None)
     selected = request.POST.get("section") if request.method == "POST" else request.GET.get("section")
     if selected not in sections:
         if request.method == "POST":
@@ -129,7 +139,7 @@ def configuration(request):
     pairs = [(form[field.key], form[field.key + "_clear"] if field.kind == "secret" else None, field.advanced)
              for field in fields]
     return render(request, "portal/configuration.html", {
-        "sections": sections, "selected": selected, "title": title,
+        "sections": sections, "selected": selected, "title": title, "workspace_admin": workspace_admin,
         "basic": [pair[:2] for pair in pairs if not pair[2]],
         "advanced": [pair[:2] for pair in pairs if pair[2]], "invalid": form.is_bound and bool(form.errors),
     })

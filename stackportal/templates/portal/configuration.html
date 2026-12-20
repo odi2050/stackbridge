@@ -4,6 +4,7 @@
 <header class="page-head"><h1>Paramètres</h1></header>
 {% if sections %}
 <nav class="actions tabs" aria-label="Sections des paramètres">
+{% if workspace_admin %}<a class="button secondary" href="{{ workspace_admin }}">BookStack, IA et journaux</a>{% endif %}
 {% for slug, section in sections.items %}
 <a class="button secondary" href="?section={{ slug }}"{% if slug == selected %} aria-current="page"{% endif %}>{{ section.0 }}</a>
 {% endfor %}

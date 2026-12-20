@@ -12,7 +12,7 @@ COPY stackportal ./stackportal
 COPY deploy/stackportal/entrypoint.sh /usr/local/bin/portal-entrypoint
 EXPOSE 5050
 ENTRYPOINT ["/usr/local/bin/portal-entrypoint"]
-CMD ["waitress-serve", "--listen=0.0.0.0:5050", "--threads=8", "--max-request-body-size=106954752", "stackportal.wsgi:application"]
+CMD ["waitress-serve", "--listen=0.0.0.0:5050", "--threads=8", "--max-request-body-size=528482304", "stackportal.wsgi:application"]
 
 FROM python:3.12-slim-bookworm AS common-plugin
 WORKDIR /build
@@ -35,7 +35,13 @@ RUN pip install --no-cache-dir --target /artifact/deps -r requirements-bridge.tx
     && rm -rf /var/lib/apt/lists/*
 COPY deploy/stackportal/tesseract /artifact/ocr/bin/tesseract
 COPY services/converter.py services/ocr.py /artifact/deps/services/
-COPY workspace/sanitize.py /artifact/deps/workspace/sanitize.py
+RUN pip install --no-cache-dir --target /artifact/deps 'Authlib>=1.6,<2'
+COPY workspace /artifact/deps/workspace
+COPY stackbridge /artifact/deps/stackbridge
+COPY version.py VERSION /artifact/deps/
+COPY services/bookstack.py /artifact/deps/services/
+COPY templates/django /artifact/v2/templates/django
+COPY static /artifact/v2/static
 COPY portal_plugins/bridge /artifact
 
 FROM common-plugin AS ai-build

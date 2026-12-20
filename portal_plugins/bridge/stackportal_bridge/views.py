@@ -97,7 +97,7 @@ def delete(request, pk):
         messages.error(request, "Attendez la fin des traitements StackBridge avant de supprimer un document.")
         return redirect("bridge:document", pk=pk)
     item.delete()
-    return redirect("bridge:index")
+    return redirect("bridge:atelier")
 
 
 @module_view

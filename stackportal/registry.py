@@ -1,5 +1,6 @@
 """A module declares one Django application, URL configuration and optional jobs."""
 import importlib
+from importlib.util import find_spec
 import json
 import re
 import sys
@@ -21,6 +22,10 @@ class Module:
     @property
     def routes(self):
         return f"{self.package}.urls"
+
+    def extension(self):
+        reference = f"{self.package}.extension"
+        return importlib.import_module(reference) if find_spec(reference) else None
 
     def handler(self, action):
         return importlib.import_module(f"{self.package}.tasks").HANDLERS[action]

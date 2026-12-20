@@ -453,7 +453,8 @@ def analyze(request):
             with tempfile.NamedTemporaryFile(suffix=extension) as temp:
                 shutil.copyfileobj(stream, temp)
                 temp.flush()
-                html_content, meta = convert(temp.name, OCR_LANG)
+                bridge_convert = getattr(request, "bridge_convert", None)
+                html_content, meta = bridge_convert(temp.name) if bridge_convert else convert(temp.name, OCR_LANG)
             created.append(Document(owner=request.user, expires_at=expires_at, import_session=import_session(request), title=Path(name).stem[:255], source_name=name, size_bytes=size,
                 chapter=chapter_name(name, request.POST.get("structure_mode")) if request.POST.get("structure") == "true" else "",
                 original_html=clean_html(html_content), metadata=meta))
@@ -574,8 +575,12 @@ def publish(request):
                     if not chapter_id:
                         chapter_id = bookstack.create_chapter(d["url"], d["token_id"], d["token_secret"], book_id, doc.chapter)
                         chapters[doc.chapter.lower()] = chapter_id
-                page = bookstack.create_page(d["url"], d["token_id"], d["token_secret"], doc.title,
-                    doc.ai_html if version == "ai" else doc.original_html, book_id=book_id if not chapter_id else None, chapter_id=chapter_id)
+                content = doc.ai_html if version == "ai" else doc.original_html
+                if bridge_publish := getattr(request, "bridge_publish", None):
+                    page = bridge_publish(d, doc, content, book_id, chapter_id, event, request.bridge_phase)
+                else:
+                    page = bookstack.create_page(d["url"], d["token_id"], d["token_secret"], doc.title,
+                        content, book_id=book_id if not chapter_id else None, chapter_id=chapter_id)
                 event.page_id = str(page.get("id") or "")
                 event.status = "success"
                 event.save(update_fields=["page_id", "status"])

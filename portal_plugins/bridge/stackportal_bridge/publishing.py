@@ -37,10 +37,10 @@ def gallery_file(tag, index):
         raise JobError(f"Image {index} illisible.") from exc
 
 
-def public_image_url(raw):
+def public_image_url(raw, instance):
     if not isinstance(raw, str) or not raw or any(char.isspace() or ord(char) < 32 for char in raw):
         raise JobError("URL d’image BookStack absente ou invalide.")
-    url = urljoin(base_url() + "/", raw)
+    url = urljoin(instance + "/", raw)
     parsed = urlsplit(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username:
         raise JobError("URL d’image BookStack invalide.")
@@ -60,22 +60,27 @@ def remote_step(publication, step, operation, apply):
     fields = apply(response)
     publication.pending = ""
     publication.save(update_fields=[*fields, "pending", "updated"])
+    return response
 
 
 def publish(document, version, book_id, client, report):
     content = document.improved if version == "ai" else document.original
     if not content:
         raise JobError("La version choisie n’est pas disponible.")
-    soup = BeautifulSoup(content, "html.parser")
-    tags = soup.select('img[src^="data:"]')
     snapshot = hashlib.sha256(content.encode()).hexdigest()
     publication, _ = document.publications.get_or_create(
         instance=base_url(), book_id=book_id, version=version, snapshot=snapshot,
     )
+    return publish_content(content, document.name, {"book_id": book_id}, publication, client, report)["id"]
+
+
+def publish_content(content, title, placement, publication, client, report):
+    soup = BeautifulSoup(content, "html.parser")
+    tags = soup.select('img[src^="data:"]')
     if publication.pending:
         raise JobError("Une requête BookStack a un résultat incertain. Vérifiez la publication et son étape avant de retenter.")
     if publication.completed:
-        return publication.page_id
+        return {"id": publication.page_id}
 
     # Decode and check all local images before creating a page.
     for index, tag in enumerate(tags, 1):
@@ -87,11 +92,12 @@ def publish(document, version, book_id, client, report):
             publication.completed = True
         return ["page_id", "completed"]
 
+    page = {"id": publication.page_id}
     if publication.page_id is None:
         report("Création de la page BookStack")
-        remote_step(publication, "création de page",
+        page = remote_step(publication, "création de page",
                     lambda: client.request("POST", "pages", json={
-                        "book_id": book_id, "name": document.name, "html": PLACEHOLDER if tags else content,
+                        **placement, "name": title, "html": PLACEHOLDER if tags else content,
                     }), record_page)
 
     for index, tag in enumerate(tags, 1):
@@ -100,7 +106,7 @@ def publish(document, version, book_id, client, report):
             filename, data, mime = gallery_file(tag, index)
 
             def record_image(result):
-                publication.images.append(public_image_url(result.get("url") or result.get("path")))
+                publication.images.append(public_image_url(result.get("url") or result.get("path"), publication.instance))
                 return ["images"]
 
             remote_step(publication, f"image {index}",
@@ -117,4 +123,4 @@ def publish(document, version, book_id, client, report):
         remote_step(publication, "mise à jour de la page", lambda: client.request(
             "PUT", f"pages/{publication.page_id}", json={"html": str(soup)},
         ), mark_completed)
-    return publication.page_id
+    return page

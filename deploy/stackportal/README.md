@@ -84,3 +84,26 @@ Le bouton de thème, dans la barre latérale, mémorise le mode clair ou sombre 
 En tant qu’administrateur, ouvrez **Paramètres**. Les sections disponibles dépendent des modules installés. Les valeurs enregistrées s’appliquent aux processus web et de fond et priment sur les valeurs de `.env`. Les secrets existants ne sont pas renvoyés dans le formulaire. Laissez un secret vide pour le conserver ou utilisez la case dédiée pour l’effacer. Les réglages de déploiement (ports, HTTPS, volumes et clé du portail) restent dans la configuration Docker.
 
 Après une mise à jour de la branche, reconstruisez le portail et les images des modules installés, remplacez les paquets puis recréez les services. Le volume de données existant applique les migrations au démarrage.
+
+## StackBridge dans le portail
+
+L’entrée **StackBridge** ouvre l’espace de travail V2 d’origine à l’adresse `/stackbridge/`. Les écrans, menus et actions V2 sont repris depuis les mêmes templates, fichiers statiques et vues. La préparation, l’amélioration IA et la publication utilisent le worker. Le navigateur suit le résultat dans la page d’import elle-même. La galerie BookStack reçoit les images et les publications réutilisent les étapes déjà confirmées.
+
+Les anciens documents de la version Portal restent accessibles via **Documents de l’atelier Portal**. Le nouveau parcours utilise les tables V2 dans la base du portail. Les fichiers d’une installation V2 autonome utilisant un autre volume ne sont pas importés automatiquement. Gardez cette instance et son volume accessibles si vous avez des documents ou comptes historiques à reprendre. Une mise à jour du déploiement Portal réutilise son propre volume.
+
+Lorsque StackBridge est installé, **Paramètres → BookStack, IA et journaux** ouvre le panneau V2. Il reprend les réglages partagés déjà saisis dans Portal tant que vous n’avez pas enregistré de valeurs dans le panneau V2. Les modules installés gardent leurs propres sections (OCR, RAG, préférences StackLearn). Avec StackBridge installé, les réglages BookStack et IA de V2 alimentent aussi StackAI et StackLearn.
+
+En HTTPS, la PWA de StackBridge utilise la portée `/stackbridge/`. Si vous activez OIDC, utilisez l’URL de retour affichée dans le panneau V2, qui contient le préfixe `/stackbridge/`.
+
+### Relevé de reprise
+
+| Parcours existant | Point d’intégration |
+|---|---|
+| Dépôt, fichiers, dossiers et ZIP, conversion, chapitres | Interface et validation V2. Le worker appelle la conversion V2. |
+| Aperçu, choix des versions, révision IA et export | Parcours et API V2. Le navigateur interroge le résultat des traitements différés. |
+| Livres, jeton personnel et publication | Chargement automatique V2 et bouton de rechargement. API V2 et galerie pour les images. |
+| Documents, historique et conservation | Écrans, audit et règles de V2. Les documents du premier atelier Portal restent accessibles. |
+| BookStack, IA, journaux, personnalisation, OIDC et PWA | Écrans et routes V2, montés sous `/stackbridge/`. |
+| StackAI et StackLearn | Paquets Portal indépendants. |
+
+Pour mettre à jour le labo, reconstruisez le portail et les paquets des modules installés. Les paquets précédents doivent être déplacés hors de `installed-modules` avant d’installer les nouveaux. La migration de la base se lance au démarrage du portail.

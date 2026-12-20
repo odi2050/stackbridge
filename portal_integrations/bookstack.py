@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 import requests
+from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import redirect
 
@@ -18,7 +19,11 @@ class BookStackError(JobError):
 
 
 def base_url():
-    value = configured("STACKPORTAL_BOOKSTACK_URL", "").rstrip("/")
+    if getattr(settings, "STACKBRIDGE_DEFAULTS_PROVIDER", None):
+        from services.settings import load
+        value = load()["bookstack_url"].rstrip("/")
+    else:
+        value = configured("STACKPORTAL_BOOKSTACK_URL").rstrip("/")
     parts = urlsplit(value)
     if parts.scheme not in {"https", "http"} or not parts.hostname or parts.username or parts.query or parts.fragment:
         raise JobError("Renseignez l’adresse de BookStack dans les paramètres.")
@@ -40,6 +45,7 @@ class BookStack:
     token_id: str
     token_secret: str
     instance: str | None = None
+    verify: str | bool | None = None
 
     def request(self, method, endpoint, **options):
         target = base_url()
@@ -48,7 +54,7 @@ class BookStack:
                                  definitive=True)
         try:
             with requests.request(
-                method, f"{target}/api/{endpoint}", allow_redirects=False, timeout=(5, 45),
+                method, f"{target}/api/{endpoint}", allow_redirects=False, timeout=(5, 45), verify=self.verify,
                 headers={"Authorization": f"Token {self.token_id}:{self.token_secret}", "Accept": "application/json"},
                 **options,
             ) as response:
@@ -101,6 +107,11 @@ def credentials(request, purpose):
         return [token_id, secret, instance]
     prefix = f"STACKPORTAL_BOOKSTACK_{purpose.upper()}"
     pair = [configured(prefix + "_TOKEN_ID", ""), configured(prefix + "_TOKEN_SECRET", "")]
+    if getattr(settings, "STACKBRIDGE_DEFAULTS_PROVIDER", None):
+        from services.settings import load
+        config = load()
+        pair = ([config["module_token_id"], config["module_token_secret"]] if purpose == "read"
+                else [config["token_id"], config["token_secret"]])
     if all(pair):
         return [*pair, base_url()]
     raise JobError("Ajoutez un jeton BookStack personnel pour accéder à cette source.")
@@ -145,7 +156,7 @@ def catalog_context(request, kind, purpose):
         offset = 0
     context = {"catalog_query": query, "personal": bool(request.session.get("portal_bookstack"))}
     try:
-        if not query and "offset" not in request.GET:
+        if "q" not in request.GET and "offset" not in request.GET:
             return context
         rows, total = BookStack(*session_credentials(request, purpose)).catalog(kind, query, offset)
         context.update(catalog_rows=rows, catalog_total=total, catalog_searched=True,

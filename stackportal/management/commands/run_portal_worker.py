@@ -7,6 +7,7 @@ import time
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 from django.utils import timezone
@@ -30,7 +31,7 @@ def run_one():
         payload = json.loads(cipher().decrypt(job.input_data.encode()))
         result = module.handler(job.action)(job, payload)
     except JobError as exc:
-        finish(job, Job.State.FAILED, {"message": str(exc)})
+        finish(job, Job.State.FAILED, {"message": str(exc), **exc.result})
     except Exception:
         logger.exception("Échec du traitement %s", job.pk)
         finish(job, Job.State.FAILED, {"message": "Traitement interrompu. Consultez les journaux du processus de fond."})
@@ -41,6 +42,12 @@ def run_one():
 
 def cleanup():
     Job.objects.filter(finished__lt=timezone.now() - timedelta(days=7)).delete()
+    for extension in settings.EXTENSIONS:
+        for command in getattr(extension, "MAINTENANCE", ()):
+            try:
+                call_command(command)
+            except Exception:
+                logger.exception("Échec de la maintenance %s", command)
     cutoff = time.time() - 24 * 60 * 60
     for directory in (settings.DATA_DIR / "job-input").glob("*"):
         try:

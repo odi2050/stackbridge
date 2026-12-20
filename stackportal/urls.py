@@ -18,6 +18,7 @@ urlpatterns = [
                                               redirect_authenticated_user=True), name="portal-login"),
     path("deconnexion/", auth.LogoutView.as_view(), name="portal-logout"),
     path("gestion/", admin.site.urls),
+    *(path(prefix, include(routes)) for extension in settings.EXTENSIONS for prefix, routes in extension.MOUNTS),
     path("health/", views.health, name="portal-health"),
     *(path(f"apps/{slug}/", include((module.routes, slug), namespace=slug))
       for slug, module in settings.MODULES.items()),

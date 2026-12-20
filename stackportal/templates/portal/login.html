@@ -3,6 +3,7 @@
 {% block content %}
 <section class="panel login">
   <h1>Connexion</h1>
+  {% if bridge_login %}<p><a href="{{ bridge_login }}">Connexion StackBridge avec SSO</a></p>{% endif %}
   <form method="post" class="form">{% csrf_token %}
     {{ form.as_p }}
     <input type="hidden" name="next" value="{{ next }}">

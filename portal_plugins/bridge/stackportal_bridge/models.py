@@ -33,3 +33,21 @@ class Publication(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["document", "instance", "book_id", "version", "snapshot"],
                                                name="unique_bridge_publication")]
+
+
+class WorkspacePublication(models.Model):
+    document = models.ForeignKey("workspace.Document", on_delete=models.CASCADE)
+    instance = models.CharField(max_length=500)
+    book_id = models.PositiveBigIntegerField()
+    chapter_id = models.PositiveBigIntegerField(default=0)
+    version = models.CharField(max_length=8)
+    snapshot = models.CharField(max_length=64)
+    page_id = models.PositiveBigIntegerField(null=True)
+    images = models.JSONField(default=list)
+    pending = models.CharField(max_length=60, blank=True)
+    completed = models.BooleanField(default=False)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["document", "instance", "book_id", "chapter_id", "version", "snapshot"],
+                                               name="unique_workspace_publication")]

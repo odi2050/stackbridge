@@ -62,7 +62,7 @@ class InstalledTests(TestCase):
         self.client.force_login(self.user)
         self.assertRedirects(self.client.get("/"), index)
         self.client.post(reverse("portal-preferences"), {"landing": "bridge"})
-        self.assertRedirects(self.client.get("/"), reverse("bridge:index"))
+        self.assertRedirects(self.client.get("/"), reverse("bridge:index"), fetch_redirect_response=False)
         self.client.post(reverse("portal-preferences"), {"landing": "portal"})
         self.assertRedirects(self.client.get("/"), reverse("portal-home"))
         access = ModuleAccess.objects.create(slug="ai")
@@ -79,7 +79,7 @@ class InstalledTests(TestCase):
         Image.new("RGB", (200, 150), "white").save(output, "PNG")
         png = output.getvalue()
         with patch("services.converter.image_to_text", return_value=("", "OCR sans texte exploitable")):
-            response = self.client.post(reverse("bridge:index"), {"files": SimpleUploadedFile("scan.png", png)})
+            response = self.client.post(reverse("bridge:atelier"), {"files": SimpleUploadedFile("scan.png", png)})
             self.assertEqual(response.status_code, 302)
             self.assertFalse(Document.objects.exists())
             job = Job.objects.get(action="convert")
@@ -134,7 +134,7 @@ class InstalledTests(TestCase):
             pdf.new_page()
             payload = pdf.tobytes()
         with patch("services.converter.image_to_text") as ocr:
-            self.client.post(reverse("bridge:index"), {
+            self.client.post(reverse("bridge:atelier"), {
                 "files": SimpleUploadedFile("scan.pdf", payload), "image_only": "on",
             })
             run_one()
@@ -270,14 +270,75 @@ class InstalledTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 403)
         self.client.force_login(self.staff)
         self.assertContains(self.client.get(url), "StackAI")
-        response = self.client.post(url, {
-            "section": "provider", "STACKPORTAL_AI_URL": "https://provider.test/v1",
-            "STACKPORTAL_AI_MODEL": "local-model", "STACKPORTAL_AI_API_KEY": "private-key-fixture",
-            "STACKPORTAL_AI_CHUNK_TOKENS": "1800",
+        with self.settings(STACKBRIDGE_DEFAULTS_PROVIDER=None):
+            response = self.client.post(url, {
+                "section": "provider", "STACKPORTAL_AI_URL": "https://provider.test/v1",
+                "STACKPORTAL_AI_MODEL": "local-model", "STACKPORTAL_AI_API_KEY": "private-key-fixture",
+                "STACKPORTAL_AI_CHUNK_TOKENS": "1800",
+            })
+            self.assertRedirects(response, url + "?section=provider")
+            self.assertNotContains(self.client.get(url + "?section=provider"), "private-key-fixture")
+            self.assertNotIn("private-key-fixture", IntegrationSetting.objects.get(pk="STACKPORTAL_AI_API_KEY").value)
+            with patch.dict(os.environ, {"STACKPORTAL_AI_MODEL": "old-model"}):
+                self.assertEqual(config()["ai_model"], "local-model")
+                self.assertEqual(config()["ai_api_key"], "private-key-fixture")
+
+    def test_original_workspace_uses_background_without_leaving_import(self):
+        from workspace.models import Document
+
+        home = self.client.get(reverse("home"))
+        self.assertContains(home, 'id="workspace-flow" hidden')
+        self.assertContains(home, 'id="reload-books"')
+        self.assertContains(home, 'src="/static/django-workspace.js"')
+        request = self.client.post("/stackbridge/api/analyze", {
+            "files": SimpleUploadedFile("original.txt", b"Original workflow"),
         })
-        self.assertRedirects(response, url + "?section=provider")
-        self.assertNotContains(self.client.get(url + "?section=provider"), "private-key-fixture")
-        self.assertNotIn("private-key-fixture", IntegrationSetting.objects.get(pk="STACKPORTAL_AI_API_KEY").value)
-        with patch.dict(os.environ, {"STACKPORTAL_AI_MODEL": "old-model"}):
-            self.assertEqual(config()["ai_model"], "local-model")
-            self.assertEqual(config()["ai_api_key"], "private-key-fixture")
+        self.assertEqual(request.status_code, 202)
+        endpoint = request.json()["job_url"]
+        self.assertFalse(Document.objects.exists())
+        self.assertEqual(self.client.get(endpoint).status_code, 202)
+        run_one()
+        result = self.client.get(endpoint).json()
+        self.assertTrue(result["success"])
+        document = Document.objects.get()
+        self.assertContains(self.client.get(f"/stackbridge/api/preview/{document.pk}"), "Original workflow")
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(endpoint).status_code, 404)
+        self.assertContains(self.client.get(reverse("admin")), "Journalisation détaillée globale")
+        manifest = self.client.get(reverse("pwa_manifest"))
+        self.assertEqual(manifest.json()["scope"], "/stackbridge/")
+        self.assertEqual(self.client.get(reverse("pwa_worker")).headers["Service-Worker-Allowed"], "/stackbridge/")
+
+    def test_workspace_gallery_resumes_the_original_page(self):
+        from workspace.models import Document, ImportEvent
+        from portal_integrations.bookstack import BookStackError
+        from PIL import Image
+
+        output = io.BytesIO()
+        Image.new("RGB", (20, 20), "white").save(output, "PNG")
+        self.client.post("/stackbridge/api/analyze", {
+            "files": SimpleUploadedFile("test.png", output.getvalue()), "image_only": "true",
+        })
+        run_one()
+        document = Document.objects.get()
+        payload = {"book_id": 7, "items": [{"id": str(document.pk), "selected": True, "version": "original"}]}
+        env = {
+            "STACKPORTAL_BOOKSTACK_URL": "https://bookstack.example",
+            "STACKPORTAL_BOOKSTACK_WRITE_TOKEN_ID": "id",
+            "STACKPORTAL_BOOKSTACK_WRITE_TOKEN_SECRET": "hidden",
+        }
+        with patch.dict(os.environ, env), patch("workspace.views.bookstack.chapters", return_value={}), \
+                patch("portal_integrations.bookstack.BookStack.request") as request:
+            request.side_effect = [{"id": 8}, BookStackError("Droits insuffisants.", definitive=True)]
+            queued = self.client.post("/stackbridge/api/import", payload, content_type="application/json")
+            run_one()
+            self.assertEqual(self.client.get(queued.json()["job_url"]).status_code, 400)
+            self.assertEqual(ImportEvent.objects.get(status="failed").page_id, "8")
+            request.reset_mock()
+            request.side_effect = [{"url": "/uploads/reprise.png"}, {"id": 8}]
+            queued = self.client.post("/stackbridge/api/import", payload, content_type="application/json")
+            run_one()
+            self.assertTrue(self.client.get(queued.json()["job_url"]).json()["success"])
+            self.assertEqual([call.args[:2] for call in request.call_args_list],
+                             [("POST", "image-gallery"), ("PUT", "pages/8")])
+            self.assertEqual(ImportEvent.objects.get(status="success").page_id, "8")

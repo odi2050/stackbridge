@@ -72,3 +72,7 @@ def publish_document(job, payload):
 
 
 HANDLERS = {"convert": convert_batch, "improve": improve_document, "publish": publish_document}
+
+from .workspace_jobs import HANDLERS as WORKSPACE_HANDLERS
+
+HANDLERS.update(WORKSPACE_HANDLERS)

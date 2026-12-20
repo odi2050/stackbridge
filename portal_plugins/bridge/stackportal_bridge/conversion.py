@@ -51,11 +51,14 @@ def convert_file(path, image_only, lang, report):
         return f'<p><img src="data:image/png;base64,{encoded}" alt="Image du document"></p>', {
             "images": 1, "ocr": False, "warnings": [],
         }
-    # The optional image ships its own OCR executable and language files.
+    configure_ocr()
+    return convert(path, lang, progress=report)
+
+
+def configure_ocr():
     ocr_bin = Path(__file__).resolve().parent.parent / "ocr" / "bin"
     if ocr_bin.is_dir() and str(ocr_bin) not in os.get_exec_path():
         os.environ["PATH"] = str(ocr_bin) + os.pathsep + os.environ.get("PATH", os.defpath)
-    return convert(path, lang, progress=report)
 
 
 def sources(directory, filenames, limit):

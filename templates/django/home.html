@@ -18,6 +18,7 @@
       <button id="analyze" class="primary" type="button">Préparer les documents</button>
       <details class="advanced-options">
         <summary>Options de conversion</summary>
+        {% if portal_workspace %}<label><input id="image-only" type="checkbox"> Convertir les scans en images seules</label>{% endif %}
         <div class="grid compact"><label class="toggle"><input id="structure" type="checkbox"><span></span><div><strong>Créer les chapitres</strong><small>Reproduire l’arborescence des dossiers</small></div></label><div><label for="mode">Nom des chapitres</label><select id="mode"><option value="full">Arborescence complète</option><option value="last">Dernier dossier</option></select></div></div>
       </details>
     </div>
@@ -49,6 +50,7 @@
     <div id="destination">
       <label for="book">Livre de destination</label>
       <div class="input-action"><select id="book" disabled><option value="">Chargement…</option></select><button id="retry-books" class="secondary" hidden type="button">Réessayer</button></div>
+      {% if portal_workspace %}<button class="secondary" type="button" id="reload-books">Charger les livres</button>{% endif %}
       <p id="books-status" role="status"></p>
       <details class="advanced-options">
         <summary>Utiliser mon jeton BookStack</summary>

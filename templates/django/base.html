@@ -1,7 +1,7 @@
 {% load static %}
 <!doctype html><html lang="fr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="stackbridge-base" content="{{ request.META.SCRIPT_NAME }}">
+<meta name="stackbridge-base" content="{{ bridge_base|default:request.META.SCRIPT_NAME }}">
 <meta name="csrf-token" content="{{ csrf_token }}">
 <title>{% block title %}{{ app_name }}{% endblock %}</title>
 {% include "pwa_head.html" %}
@@ -18,8 +18,10 @@
 <aside class="stitch-sidebar" id="app-sidebar">
   <div class="stitch-brand">{% include "brand.html" %}<strong class="sidebar-label">{{ app_name }}</strong><button type="button" class="icon-button collapse" id="collapse-sidebar" aria-label="Rétracter la navigation" aria-expanded="true">☰</button></div>
   <nav aria-label="Navigation principale">
+    {% if portal_workspace %}<a href="{% url 'portal-home' %}"><span class="nav-icon">⌂</span><span class="sidebar-label">StackPortal</span></a>{% endif %}
     {% if "import" in enabled_core %}<a class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'home' %}"><span class="nav-icon">⇧</span><span class="sidebar-label">Nouvel import</span></a>{% endif %}
     {% if retain_documents and "archive" in enabled_core %}<a class="{% if request.resolver_match.url_name == 'documents' %}active{% endif %}" href="{% url 'documents' %}"><span class="nav-icon">▤</span><span class="sidebar-label">Mes documents</span></a>{% endif %}
+    {% if portal_workspace %}<a href="{% url 'bridge:atelier' %}"><span class="nav-icon">▤</span><span class="sidebar-label">Documents de l’atelier Portal</span></a>{% endif %}
     {% if "history" in enabled_core %}<a class="{% if request.resolver_match.url_name == 'history' %}active{% endif %}" href="{% url 'history' %}"><span class="nav-icon">◷</span><span class="sidebar-label">Historique des imports</span></a>{% endif %}
     {% if enabled_modules %}<span class="nav-group sidebar-label">Outils</span>{% endif %}
     {% if 'flow' in enabled_modules %}<a href="{% url 'stackflow' %}" class="{% if 'stackflow' in request.resolver_match.url_name %}active{% endif %}"><span class="nav-icon">⇄</span><span class="sidebar-label">StackFlow</span></a>{% endif %}

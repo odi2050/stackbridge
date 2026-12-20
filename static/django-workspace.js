@@ -88,18 +88,33 @@ function fail() {
   $('progress').hidden = true;
 }
 
+async function operationResult(status, data) {
+  while (status === 202 && data.job_url) {
+    await new Promise(resolve => setTimeout(resolve, 750));
+    const response = await fetch(data.job_url, {cache: 'no-store'});
+    const result = await response.json();
+    if (response.status === 202) {
+      $('progress-detail').textContent = result.phase || 'En attente du worker';
+    } else {
+      status = response.status;
+      data = result;
+    }
+  }
+  if (status >= 400 || data.success === false) {
+    const error = new Error(data.message || 'Erreur serveur');
+    error.results = data.results || [];
+    throw error;
+  }
+  return data;
+}
+
 async function api(url, options = {}, label = 'Traitement en cours', detail = 'Veuillez patienter') {
   progress(label, detail);
   try {
     options.headers = new Headers(options.headers || {});
     options.headers.set("X-CSRFToken", csrf);
     const response = await fetch(appUrl(url), options);
-    const data = await response.json();
-    if (!response.ok || data.success === false) {
-      const error = new Error(data.message || 'Erreur serveur');
-      error.results = data.results || [];
-      throw error;
-    }
+    const data = await operationResult(response.status, await response.json());
     done();
     return data;
   } catch (error) {
@@ -192,6 +207,7 @@ for (const id of ['user-token-id', 'user-token-secret']) {
 
 $('connect').onclick = loadBooks;
 $('retry-books').onclick = loadBooks;
+if ($('reload-books')) $('reload-books').onclick = loadBooks;
 $('book').onchange = updatePublish;
 
 function selectedFiles() {
@@ -200,6 +216,7 @@ function selectedFiles() {
 
 function formData() {
   const form = new FormData();
+  if ($('image-only')?.checked) form.append('image_only', 'true');
   form.append('structure', $('structure').checked ? 'true' : 'false');
   form.append('structure_mode', $('mode').value);
   selectedFiles().forEach(file => { form.append('files', file, file.name); form.append('relative_paths', file.webkitRelativePath || file.name); });
@@ -292,11 +309,12 @@ $('analyze').onclick = () => {
     fail();
     notify('Échec du transfert');
   };
-  xhr.onload = () => {
+  xhr.onload = async () => {
     clearInterval(progressTimer);
     try {
-      const data = JSON.parse(xhr.responseText);
-      if (xhr.status >= 400 || !data.success) throw new Error(data.message || 'Erreur d’analyse');
+      const initial = JSON.parse(xhr.responseText);
+      if (xhr.status === 202) setProgress(48, 'Conversion et OCR', 'En attente du worker');
+      const data = await operationResult(xhr.status, initial);
       docs = data.items.map(item => ({...item, selected: true}));
       $('workspace-flow').hidden = false;
       $('recent-documents').hidden = true;
@@ -417,8 +435,7 @@ async function improveOne(index, showPreview = true) {
     headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
     body: JSON.stringify({level: $('level').value})
   });
-  const data = await response.json();
-  if (!response.ok || data.success === false) throw new Error(data.message || 'Erreur IA');
+  const data = await operationResult(response.status, await response.json());
   docs[index].ai = true;
   docs[index].version = 'ai';
   docs[index].revisions = data.revisions || [];
